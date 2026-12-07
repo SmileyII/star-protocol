@@ -88,56 +88,76 @@
     <script src="artists.js"></script>
 
     <script>
-        // Размеры вашей панорамы (укажите точные размеры вашего файла panorama_bg.jpg)
         const w = 8000;
         const h = 1080;
-        
-        const southWest = L.latLng(0, 0);
-        const northEast = L.latLng(h, w);
-        const bounds = L.latLngBounds(southWest, northEast);
 
+        // Создаем карту без жёстких границ по горизонтали
         const map = L.map('map', {
             crs: L.CRS.Simple,
-            minZoom: -2,
+            minZoom: -1,
             maxZoom: 2,
             preferCanvas: true
         });
 
-        L.imageOverlay('panorama_bg.jpg', bounds).addTo(map);
-        map.fitBounds(bounds);
-        map.setMaxBounds(bounds);
+        // Рисуем 3 копии панорамы подряд (слева, по центру и справа), чтобы создать эффект колеса
+        [-1, 0, 1].forEach(offset => {
+            const left = offset * w;
+            const right = (offset + 1) * w;
+            const bounds = L.latLngBounds(L.latLng(0, left), L.latLng(h, right));
+            L.imageOverlay('panorama_bg.jpg', bounds).addTo(map);
+        });
 
-        // Генератор постоянных координат для звёзд
+        // Ограничиваем прокрутку только по вертикали (верх/низ), чтобы нельзя было улететь в пустоту
+        const maxBounds = L.latLngBounds(L.latLng(-200, -w * 1.5), L.latLng(h + 200, w * 2.5));
+        map.setMaxBounds(maxBounds);
+
+        // Ставим камеру в центр с комфортным приближением (зум 0 заполнит экран по высоте)
+        map.setView(L.latLng(h / 2, w / 2), 0);
+
+        // Магия бесконечного колеса: если пользователь докрутил до копии слева или справа,
+        // мы незаметно телепортируем его в ту же точку центральной ленты
+        map.on('move', function() {
+            const center = map.getCenter();
+            if (center.lng < 0) {
+                map.panTo(L.latLng(center.lat, center.lng + w), { animate: false });
+            } else if (center.lng > w) {
+                map.panTo(L.latLng(center.lat, center.lng - w), { animate: false });
+            }
+        });
+
+        // Генератор постоянных координат
         function getPseudoRandom(seed) {
             let x = Math.sin(seed * 9999) * 10000;
             return x - Math.floor(x);
         }
 
-        // Иконка звезды
         const starIcon = L.divIcon({
             className: 'custom-star',
             iconSize: L.point(8, 8),
             iconAnchor: L.point(4, 4)
         });
 
-        // Автоматическая расстановка всех художников из artists.js
+        // Расставляем звёзды (и их дубликаты на стыках колеса, чтобы переход был невидимым)
         if (typeof artistsData !== 'undefined') {
             artistsData.forEach((artist, index) => {
                 const padding = 50;
                 const y = padding + getPseudoRandom(index + 1) * (h - padding * 2);
-                const x = padding + getPseudoRandom((index + 1) * 77) * (w - padding * 2);
+                const baseX = padding + getPseudoRandom((index + 1) * 77) * (w - padding * 2);
 
-                const marker = L.marker(L.latLng(y, x), { icon: starIcon }).addTo(map);
+                // Ставим звезду на основной ленте и на соседних копиях для бесшовности
+                [-w, 0, w].forEach(offsetX => {
+                    const marker = L.marker(L.latLng(y, baseX + offsetX), { icon: starIcon }).addTo(map);
 
-                marker.on('click', function() {
-                    const popupContent = `
-                        <div class="art-card">
-                            <h3>${artist.name}</h3>
-                            <img src="${artist.art}" alt="Арт от ${artist.name}">
-                            <a href="${artist.link}" target="_blank">Перейти в канал</a>
-                        </div>
-                    `;
-                    marker.bindPopup(popupContent).openPopup();
+                    marker.on('click', function() {
+                        const popupContent = `
+                            <div class="art-card">
+                                <h3>${artist.name}</h3>
+                                <img src="${artist.art}" alt="Арт от ${artist.name}">
+                                <a href="${artist.link}" target="_blank">Перейти в канал</a>
+                            </div>
+                        `;
+                        marker.bindPopup(popupContent).openPopup();
+                    });
                 });
             });
         }
