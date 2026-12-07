@@ -4,8 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Портфолио-день: Звёздное небо</title>
-    <!-- Подключаем классическую версию 1.9.4 с зеркала jsDelivr -->
-    <link rel="stylesheet" href="https://jsdelivr.net" />
+    <!-- Локальные стили из вашей папки -->
+    <link rel="stylesheet" href="leaflet.css" />
     <style>
         html, body, #map {
             margin: 0;
@@ -70,11 +70,13 @@
 
     <div id="map"></div>
 
-    <!-- Подключаем скрипт 1.9.4 с jsDelivr -->
-    <script src="https://jsdelivr.net"></script>
+    <!-- Подключаем базу художников -->
     <script src="artists.js"></script>
 
-    <script>
+    <!-- Запускаем карту через локальный leaflet.js -->
+    <script type="module">
+        import * as L from './leaflet.js';
+
         const w = 8000;
         const h = 1080;
         
