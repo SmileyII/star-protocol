@@ -74,7 +74,7 @@
 
     <!-- Новый синтаксис для Leaflet 2.0 -->
     <script type="module">
-        import { Map, CRS, LatLng, LatLngBounds, ImageOverlay, Point, DivIcon, Marker } from './leaflet.js';
+        import { Map, Simple, CRS, LatLng, LatLngBounds, ImageOverlay, Point, DivIcon, Marker } from './leaflet.js';
 
         const w = 8000;
         const h = 1080;
@@ -84,7 +84,7 @@
         const bounds = new LatLngBounds(southWest, northEast);
 
         const map = new Map('map', {
-            crs: new CRS.Simple,
+            crs: new Simple(),
             minZoom: -2,
             maxZoom: 2
         });
