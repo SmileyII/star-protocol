@@ -4,7 +4,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Портфолио-день: Звёздное небо</title>
-    <!-- Локальные стили из вашей папки -->
     <link rel="stylesheet" href="leaflet.css" />
     <style>
         html, body, #map {
@@ -73,25 +72,24 @@
     <!-- Подключаем базу художников -->
     <script src="artists.js"></script>
 
-    <!-- Запускаем карту через локальный leaflet.js -->
+    <!-- Новый синтаксис для Leaflet 2.0 -->
     <script type="module">
-        import * as L from './leaflet.js';
+        import { Map, CRS, LatLng, LatLngBounds, ImageOverlay, Point, DivIcon, Marker } from './leaflet.js';
 
         const w = 8000;
         const h = 1080;
         
-        const southWest = L.latLng(0, 0);
-        const northEast = L.latLng(h, w);
-        const bounds = L.latLngBounds(southWest, northEast);
+        const southWest = new LatLng(0, 0);
+        const northEast = new LatLng(h, w);
+        const bounds = new LatLngBounds(southWest, northEast);
 
-        const map = L.map('map', {
-            crs: L.CRS.Simple,
+        const map = new Map('map', {
+            crs: CRS.Simple,
             minZoom: -2,
-            maxZoom: 2,
-            preferCanvas: true
+            maxZoom: 2
         });
 
-        L.imageOverlay('panorama_bg.jpg', bounds).addTo(map);
+        new ImageOverlay('panorama_bg.jpg', bounds).addTo(map);
         map.fitBounds(bounds);
         map.setMaxBounds(bounds);
 
@@ -100,10 +98,10 @@
             return x - Math.floor(x);
         }
 
-        const starIcon = L.divIcon({
+        const starIcon = new DivIcon({
             className: 'custom-star',
-            iconSize: L.point(8, 8),
-            iconAnchor: L.point(4, 4)
+            iconSize: new Point(8, 8),
+            iconAnchor: new Point(4, 4)
         });
 
         if (typeof artistsData !== 'undefined') {
@@ -112,7 +110,7 @@
                 const y = padding + getPseudoRandom(index + 1) * (h - padding * 2);
                 const x = padding + getPseudoRandom((index + 1) * 77) * (w - padding * 2);
 
-                const marker = L.marker(L.latLng(y, x), { icon: starIcon }).addTo(map);
+                const marker = new Marker(new LatLng(y, x), { icon: starIcon }).addTo(map);
 
                 marker.on('click', function() {
                     const popupContent = `
