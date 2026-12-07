@@ -91,37 +91,43 @@
         const w = 8000;
         const h = 1080;
 
-        // Создаем карту без жёстких границ по горизонтали
+        // Настраиваем карту с плавной космической инерцией
         const map = L.map('map', {
             crs: L.CRS.Simple,
             minZoom: -1,
             maxZoom: 2,
-            preferCanvas: true
+            preferCanvas: true,
+            inertia: true,
+            inertiaDeceleration: 2000, // Чем меньше число, тем дольше и плавнее скользит лента
+            inertiaMaxSpeed: 1500
         });
 
-        // Рисуем 3 копии панорамы подряд (слева, по центру и справа), чтобы создать эффект колеса
-        [-1, 0, 1].forEach(offset => {
+        // Рисуем 5 копий панорамы подряд, чтобы запаса хватало даже при самых резких бросках
+        const offsets = [-2, -1, 0, 1, 2];
+        
+        offsets.forEach(offset => {
             const left = offset * w;
             const right = (offset + 1) * w;
             const bounds = L.latLngBounds(L.latLng(0, left), L.latLng(h, right));
             L.imageOverlay('panorama_bg.jpg', bounds).addTo(map);
         });
 
-        // Ограничиваем прокрутку только по вертикали (верх/низ), чтобы нельзя было улететь в пустоту
-        const maxBounds = L.latLngBounds(L.latLng(-200, -w * 1.5), L.latLng(h + 200, w * 2.5));
+        // Ограничиваем прокрутку только сверху и снизу (по горизонтали полная свобода)
+        const maxBounds = L.latLngBounds(L.latLng(-150, -w * 3), L.latLng(h + 150, w * 4));
         map.setMaxBounds(maxBounds);
 
-        // Ставим камеру в центр с комфортным приближением (зум 0 заполнит экран по высоте)
+        // Ставим камеру в центр
         map.setView(L.latLng(h / 2, w / 2), 0);
 
-        // Магия бесконечного колеса: если пользователь докрутил до копии слева или справа,
-        // мы незаметно телепортируем его в ту же точку центральной ленты
-        map.on('move', function() {
+        // Тихая телепортация срабатывает ТОЛЬКО после того, как лента остановилась (не сбивает инерцию!)
+        map.on('moveend', function() {
             const center = map.getCenter();
-            if (center.lng < 0) {
-                map.panTo(L.latLng(center.lat, center.lng + w), { animate: false });
-            } else if (center.lng > w) {
-                map.panTo(L.latLng(center.lat, center.lng - w), { animate: false });
+            // Используем математический остаток, чтобы вернуть камеру в центральный сектор [0 ... w]
+            // даже если пользователь прокрутил сразу на 2-3 круга вперёд
+            let newLng = ((center.lng % w) + w) % w;
+            
+            if (Math.abs(center.lng - newLng) > 1) {
+                map.setView(L.latLng(center.lat, newLng), map.getZoom(), { animate: false });
             }
         });
 
@@ -137,16 +143,15 @@
             iconAnchor: L.point(4, 4)
         });
 
-        // Расставляем звёзды (и их дубликаты на стыках колеса, чтобы переход был невидимым)
+        // Расставляем звёзды на всех 5 копиях ленты
         if (typeof artistsData !== 'undefined') {
             artistsData.forEach((artist, index) => {
                 const padding = 50;
                 const y = padding + getPseudoRandom(index + 1) * (h - padding * 2);
                 const baseX = padding + getPseudoRandom((index + 1) * 77) * (w - padding * 2);
 
-                // Ставим звезду на основной ленте и на соседних копиях для бесшовности
-                [-w, 0, w].forEach(offsetX => {
-                    const marker = L.marker(L.latLng(y, baseX + offsetX), { icon: starIcon }).addTo(map);
+                offsets.forEach(offset => {
+                    const marker = L.marker(L.latLng(y, baseX + offset * w), { icon: starIcon }).addTo(map);
 
                     marker.on('click', function() {
                         const popupContent = `
