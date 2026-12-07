@@ -84,7 +84,7 @@
         const bounds = new LatLngBounds(southWest, northEast);
 
         const map = new Map('map', {
-            crs: CRS.Simple,
+            crs: new CRS.Simple,
             minZoom: -2,
             maxZoom: 2
         });
