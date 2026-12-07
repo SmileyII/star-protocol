@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Портфолио-день: Звёздное небо</title>
+    <!-- Подключаем классическую версию 1.9.4 с зеркала jsDelivr -->
+    <link rel="stylesheet" href="https://jsdelivr.net" />
+    <style>
+        html, body, #map {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #050510;
+        }
+        .custom-star {
+            background-color: #ffffff;
+            border-radius: 50%;
+            box-shadow: 0 0 8px 2px rgba(255, 255, 255, 0.8), 0 0 15px 4px rgba(100, 180, 255, 0.6);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            cursor: pointer;
+        }
+        .custom-star:hover {
+            transform: scale(1.8);
+            background-color: #ffe875;
+            box-shadow: 0 0 12px 4px rgba(255, 232, 117, 1);
+            z-index: 1000 !important;
+        }
+        .leaflet-popup-content-wrapper {
+            background: rgba(15, 18, 35, 0.95);
+            color: #ffffff;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 12px;
+        }
+        .leaflet-popup-tip {
+            background: rgba(15, 18, 35, 0.95);
+        }
+        .art-card {
+            text-align: center;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            width: 220px;
+        }
+        .art-card h3 {
+            margin: 0 0 10px 0;
+            font-size: 16px;
+            color: #ffe875;
+        }
+        .art-card img {
+            width: 100%;
+            max-height: 220px;
+            object-fit: cover;
+            border-radius: 8px;
+            margin-bottom: 12px;
+            background: #1a1f3c;
+        }
+        .art-card a {
+            display: inline-block;
+            padding: 8px 16px;
+            background: #3b82f6;
+            color: #ffffff;
+            text-decoration: none;
+            border-radius: 6px;
+            font-weight: bold;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="map"></div>
+
+    <!-- Подключаем скрипт 1.9.4 с jsDelivr -->
+    <script src="https://jsdelivr.net"></script>
+    <script src="artists.js"></script>
+
+    <script>
+        const w = 8000;
+        const h = 1080;
+        
+        const southWest = L.latLng(0, 0);
+        const northEast = L.latLng(h, w);
+        const bounds = L.latLngBounds(southWest, northEast);
+
+        const map = L.map('map', {
+            crs: L.CRS.Simple,
+            minZoom: -2,
+            maxZoom: 2,
+            preferCanvas: true
+        });
+
+        L.imageOverlay('panorama_bg.jpg', bounds).addTo(map);
+        map.fitBounds(bounds);
+        map.setMaxBounds(bounds);
+
+        function getPseudoRandom(seed) {
+            let x = Math.sin(seed * 9999) * 10000;
+            return x - Math.floor(x);
+        }
+
+        const starIcon = L.divIcon({
+            className: 'custom-star',
+            iconSize: L.point(8, 8),
+            iconAnchor: L.point(4, 4)
+        });
+
+        if (typeof artistsData !== 'undefined') {
+            artistsData.forEach((artist, index) => {
+                const padding = 50;
+                const y = padding + getPseudoRandom(index + 1) * (h - padding * 2);
+                const x = padding + getPseudoRandom((index + 1) * 77) * (w - padding * 2);
+
+                const marker = L.marker(L.latLng(y, x), { icon: starIcon }).addTo(map);
+
+                marker.on('click', function() {
+                    const popupContent = `
+                        <div class="art-card">
+                            <h3>${artist.name}</h3>
+                            <img src="${artist.art}" alt="Арт от ${artist.name}">
+                            <a href="${artist.link}" target="_blank">Перейти в канал</a>
+                        </div>
+                    `;
+                    marker.bindPopup(popupContent).openPopup();
+                });
+            });
+        }
+    </script>
+</body>
+</html>
