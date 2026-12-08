@@ -5,7 +5,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Портфолио-день: Космическая сфера 360°</title>
     
-    <!-- Локальные стили Pannellum -->
     <link rel="stylesheet" href="pannellum.css" />
     
     <style>
@@ -16,9 +15,74 @@
             height: 100%;
             background-color: #050510;
             overflow: hidden;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
         }
 
-        /* Стиль светящейся звезды в 3D-пространстве */
+        /* Панель поиска сверху */
+        #search-container {
+            position: fixed;
+            top: 16px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 5000;
+            width: 320px;
+            max-width: 85vw;
+        }
+
+        #search-input {
+            width: 100%;
+            box-sizing: border-box;
+            padding: 10px 16px;
+            border-radius: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            background: rgba(12, 15, 30, 0.85);
+            color: #ffffff;
+            font-size: 14px;
+            outline: none;
+            backdrop-filter: blur(8px);
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.5);
+            transition: border-color 0.2s;
+        }
+
+        #search-input::placeholder {
+            color: rgba(255, 255, 255, 0.5);
+        }
+
+        #search-input:focus {
+            border-color: #ffe875;
+        }
+
+        #search-results {
+            margin-top: 6px;
+            background: rgba(12, 15, 30, 0.95);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 12px;
+            max-height: 220px;
+            overflow-y: auto;
+            display: none;
+            backdrop-filter: blur(8px);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.7);
+        }
+
+        .search-item {
+            padding: 10px 16px;
+            color: #ffffff;
+            font-size: 14px;
+            cursor: pointer;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            transition: background 0.15s;
+        }
+
+        .search-item:last-child {
+            border-bottom: none;
+        }
+
+        .search-item:hover {
+            background: rgba(255, 232, 117, 0.2);
+            color: #ffe875;
+        }
+
+        /* Стиль светящейся звезды */
         .custom-star {
             width: 10px;
             height: 10px;
@@ -36,7 +100,7 @@
             z-index: 1000 !important;
         }
 
-        /* Всплывающее окно с артом */
+        /* Модальное окно с артом */
         #art-modal {
             display: none;
             position: fixed;
@@ -51,7 +115,6 @@
             max-width: 85vw;
             text-align: center;
             color: #ffffff;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
             box-shadow: 0 15px 40px rgba(0, 0, 0, 0.8);
             z-index: 9999;
             backdrop-filter: blur(8px);
@@ -113,10 +176,16 @@
 </head>
 <body>
 
+    <!-- Поиск -->
+    <div id="search-container">
+        <input type="text" id="search-input" placeholder="🔍 Найти художника по нику..." autocomplete="off">
+        <div id="search-results"></div>
+    </div>
+
     <!-- Контейнер для 360 панорамы -->
     <div id="panorama"></div>
 
-    <!-- Модальное окно для просмотра арта (одно на все 2000 звёзд — не нагружает память!) -->
+    <!-- Модальное окно с артом -->
     <div id="art-modal">
         <h3 id="modal-name">Имя художника</h3>
         <img id="modal-img" src="" alt="Арт">
@@ -126,13 +195,10 @@
         </div>
     </div>
 
-    <!-- Локальный скрипт Pannellum -->
     <script src="pannellum.js"></script>
-    <!-- Ваша база художников -->
     <script src="artists.js"></script>
 
     <script>
-        // Функции открытия и закрытия карточки художника
         const modal = document.getElementById('art-modal');
         const modalName = document.getElementById('modal-name');
         const modalImg = document.getElementById('modal-img');
@@ -147,23 +213,21 @@
 
         function closeModal() {
             modal.style.display = 'none';
-            modalImg.src = ''; // Очищаем картинку при закрытии
+            modalImg.src = '';
         }
 
-        // Формируем список звёзд для Pannellum
         const hotSpotsList = [];
+        const searchableArtists = []; // Сохраняем сюда художников вместе с их координатами
 
         if (typeof artistsData !== 'undefined') {
             const total = artistsData.length;
             const goldenRatio = (1 + Math.sqrt(5)) / 2;
 
             artistsData.forEach((artist, i) => {
-                // Распределяем точки только по верхнему куполу:
-                // y идет от 0.12 (чуть выше горизонта, чтобы не цеплять камни и кусты) до 0.96 (почти до самого зенита)
+                // Распределяем звёзды только в небе (от 0.12 до 0.96)
                 const y = 0.12 + ((i + 0.5) / total) * 0.84;
                 const pitch = Math.asin(y) * (180 / Math.PI); 
                 
-                // Долгота от -180° до +180° (равномерно по кругу)
                 let yaw = ((i * 360) / goldenRatio) % 360;
                 if (yaw > 180) yaw -= 360;
 
@@ -175,10 +239,15 @@
                         openModal(artist);
                     }
                 });
+
+                searchableArtists.push({
+                    ...artist,
+                    pitch: pitch,
+                    yaw: yaw
+                });
             });
         }
 
-        // Запускаем 360° сцену
         const viewer = pannellum.viewer('panorama', {
             type: 'equirectangular',
             panorama: 'sky_360.jpg',
@@ -186,18 +255,67 @@
             autoRotate: -1.5,
             compass: false,
             showZoomCtrl: true,
-            pitch: 25,       // При старте камера сразу смотрит немного вверх — на звёздное небо!
-            minPitch: -15,   // Не даём камере утыкаться глубоко в землю (видно только линию горизонта)
-            maxPitch: 90,    // Можно смотреть строго вверх в зенит
+            pitch: 25,
+            minPitch: -15,
+            maxPitch: 90,
             hfov: 100,
             minHfov: 40,
             maxHfov: 120,
             hotSpots: hotSpotsList
         });
 
-        // Закрываем карточку при клике по пустому месту неба
         viewer.on('mousedown', function() {
             closeModal();
+            searchResults.style.display = 'none';
+        });
+
+        // Логика работы поиска
+        const searchInput = document.getElementById('search-input');
+        const searchResults = document.getElementById('search-results');
+
+        searchInput.addEventListener('input', function() {
+            const query = this.value.trim().toLowerCase();
+            searchResults.innerHTML = '';
+
+            if (!query) {
+                searchResults.style.display = 'none';
+                return;
+            }
+
+            // Ищем совпадения (показываем максимум 15 первых, чтобы список не тормозил)
+            const matches = searchableArtists
+                .filter(a => a.name.toLowerCase().includes(query))
+                .slice(0, 15);
+
+            if (matches.length > 0) {
+                matches.forEach(artist => {
+                    const div = document.createElement('div');
+                    div.className = 'search-item';
+                    div.textContent = artist.name;
+                    
+                    div.addEventListener('click', function() {
+                        // Плавно поворачиваем камеру к звезде и приближаем её
+                        viewer.lookAt(artist.pitch, artist.yaw, 65, 1000);
+                        searchResults.style.display = 'none';
+                        searchInput.value = artist.name;
+                        
+                        // Открываем карточку сразу после подлёта камеры
+                        setTimeout(() => {
+                            openModal(artist);
+                        }, 1050);
+                    });
+
+                    searchResults.appendChild(div);
+                });
+                searchResults.style.display = 'block';
+            } else {
+                const div = document.createElement('div');
+                div.className = 'search-item';
+                div.style.color = '#888';
+                div.textContent = 'Никого не найдено';
+                searchResults.appendChild(div);
+                searchResults.style.display = 'block';
+            }
         });
     </script>
 </body>
