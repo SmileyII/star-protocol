@@ -2,13 +2,10 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
     <title>Портфолио-день: Космическая сфера 360°</title>
-    
-    <link rel="stylesheet" href="pannellum.css" />
-    
     <style>
-        html, body, #panorama {
+        html, body {
             margin: 0;
             padding: 0;
             width: 100%;
@@ -16,6 +13,13 @@
             background-color: #050510;
             overflow: hidden;
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            touch-action: none;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
         }
 
         /* Панель поиска сверху */
@@ -44,13 +48,8 @@
             transition: border-color 0.2s;
         }
 
-        #search-input::placeholder {
-            color: rgba(255, 255, 255, 0.5);
-        }
-
-        #search-input:focus {
-            border-color: #ffe875;
-        }
+        #search-input::placeholder { color: rgba(255, 255, 255, 0.5); }
+        #search-input:focus { border-color: #ffe875; }
 
         #search-results {
             margin-top: 6px;
@@ -70,34 +69,25 @@
             font-size: 14px;
             cursor: pointer;
             border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-            transition: background 0.15s;
         }
 
-        .search-item:last-child {
-            border-bottom: none;
-        }
+        .search-item:last-child { border-bottom: none; }
+        .search-item:hover { background: rgba(255, 232, 117, 0.2); color: #ffe875; }
 
-        .search-item:hover {
-            background: rgba(255, 232, 117, 0.2);
+        /* Всплывающая подсказка имени при наведении на звезду */
+        #star-tooltip {
+            position: fixed;
+            display: none;
+            padding: 5px 10px;
+            background: rgba(12, 15, 30, 0.9);
             color: #ffe875;
-        }
-
-        /* Стиль светящейся звезды */
-        .custom-star {
-            width: 10px;
-            height: 10px;
-            background-color: #ffffff;
-            border-radius: 50%;
-            box-shadow: 0 0 8px 2px rgba(255, 255, 255, 0.9), 0 0 16px 5px rgba(100, 180, 255, 0.7);
-            cursor: pointer;
-            transition: transform 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
-        }
-
-        .custom-star:hover {
-            transform: scale(1.8);
-            background-color: #ffe875;
-            box-shadow: 0 0 14px 5px rgba(255, 232, 117, 1);
-            z-index: 1000 !important;
+            border: 1px solid rgba(255, 232, 117, 0.4);
+            border-radius: 8px;
+            font-size: 13px;
+            pointer-events: none;
+            z-index: 4000;
+            transform: translate(-50%, -140%);
+            white-space: nowrap;
         }
 
         /* Модальное окно с артом */
@@ -120,12 +110,7 @@
             backdrop-filter: blur(8px);
         }
 
-        #art-modal h3 {
-            margin: 0 0 12px 0;
-            font-size: 18px;
-            color: #ffe875;
-        }
-
+        #art-modal h3 { margin: 0 0 12px 0; font-size: 18px; color: #ffe875; }
         #art-modal img {
             width: 100%;
             max-height: 280px;
@@ -134,58 +119,28 @@
             margin-bottom: 15px;
             background: #1a1f3c;
         }
-
-        .modal-buttons {
-            display: flex;
-            gap: 10px;
-            justify-content: center;
-        }
-
+        .modal-buttons { display: flex; gap: 10px; justify-content: center; }
         .btn-link {
-            flex: 1;
-            padding: 10px 14px;
-            background: #3b82f6;
-            color: #ffffff;
-            text-decoration: none;
-            border-radius: 8px;
-            font-weight: bold;
-            font-size: 14px;
-            transition: background 0.2s;
+            flex: 1; padding: 10px 14px; background: #3b82f6; color: #ffffff;
+            text-decoration: none; border-radius: 8px; font-weight: bold; font-size: 14px;
         }
-
-        .btn-link:hover {
-            background: #2563eb;
-        }
-
+        .btn-link:hover { background: #2563eb; }
         .btn-close {
-            padding: 10px 14px;
-            background: rgba(255, 255, 255, 0.15);
-            color: #ffffff;
-            border: none;
-            border-radius: 8px;
-            font-weight: bold;
-            font-size: 14px;
-            cursor: pointer;
-            transition: background 0.2s;
+            padding: 10px 14px; background: rgba(255, 255, 255, 0.15); color: #ffffff;
+            border: none; border-radius: 8px; font-weight: bold; font-size: 14px; cursor: pointer;
         }
-
-        .btn-close:hover {
-            background: rgba(255, 255, 255, 0.25);
-        }
+        .btn-close:hover { background: rgba(255, 255, 255, 0.25); }
     </style>
 </head>
 <body>
 
-    <!-- Поиск -->
     <div id="search-container">
         <input type="text" id="search-input" placeholder="🔍 Найти художника по нику..." autocomplete="off">
         <div id="search-results"></div>
     </div>
 
-    <!-- Контейнер для 360 панорамы -->
-    <div id="panorama"></div>
+    <div id="star-tooltip"></div>
 
-    <!-- Модальное окно с артом -->
     <div id="art-modal">
         <h3 id="modal-name">Имя художника</h3>
         <img id="modal-img" src="" alt="Арт">
@@ -195,116 +150,214 @@
         </div>
     </div>
 
-    <script src="pannellum.js"></script>
+    <!-- Локальный движок Three.js -->
+    <script src="three.min.js"></script>
     <script src="artists.js"></script>
 
     <script>
-        const modal = document.getElementById('art-modal');
-        const modalName = document.getElementById('modal-name');
-        const modalImg = document.getElementById('modal-img');
-        const modalLink = document.getElementById('modal-link');
+        // 1. Настройка 3D-сцены и камеры
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        document.body.appendChild(renderer.domElement);
 
-        function openModal(artist) {
-            modalName.textContent = artist.name;
-            modalImg.src = artist.art;
-            modalLink.href = artist.link;
-            modal.style.display = 'block';
+        // 2. Создаём 360-сферу с вашим звёздным небом
+        const sphereGeo = new THREE.SphereGeometry(500, 60, 40);
+        sphereGeo.scale(-1, 1, 1);
+        const textureLoader = new THREE.TextureLoader();
+        const skyTexture = textureLoader.load('sky_360.jpg');
+        const sphereMat = new THREE.MeshBasicMaterial({ map: skyTexture });
+        const skyDome = new THREE.Mesh(sphereGeo, sphereMat);
+        scene.add(skyDome);
+
+        // 3. Рисуем текстуру светящейся звезды
+        function createStarTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 64;
+            canvas.height = 64;
+            const ctx = canvas.getContext('2d');
+            const grad = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+            grad.addColorStop(0, 'rgba(255, 255, 255, 1)');
+            grad.addColorStop(0.25, 'rgba(220, 240, 255, 0.9)');
+            grad.addColorStop(0.5, 'rgba(100, 180, 255, 0.4)');
+            grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, 64, 64);
+            return new THREE.CanvasTexture(canvas);
         }
 
-        function closeModal() {
-            modal.style.display = 'none';
-            modalImg.src = '';
-        }
-
-        const hotSpotsList = [];
-        const searchableArtists = []; // Сохраняем сюда художников вместе с их координатами
+        // 4. Размещаем звёзды на внутренней стенке сферы (строго в небе)
+        const starPositions = [];
+        const searchableArtists = [];
+        const radius = 480;
 
         if (typeof artistsData !== 'undefined') {
             const total = artistsData.length;
             const goldenRatio = (1 + Math.sqrt(5)) / 2;
 
             artistsData.forEach((artist, i) => {
-                // Распределяем звёзды только в небе (от 0.12 до 0.96)
-                const y = 0.12 + ((i + 0.5) / total) * 0.84;
-                const pitch = Math.asin(y) * (180 / Math.PI); 
-                
-                let yaw = ((i * 360) / goldenRatio) % 360;
-                if (yaw > 180) yaw -= 360;
+                const yNorm = 0.14 + ((i + 0.5) / total) * 0.82;
+                const theta = (2 * Math.PI * i) / goldenRatio;
+                const phi = Math.acos(yNorm);
 
-                hotSpotsList.push({
-                    pitch: pitch,
-                    yaw: yaw,
-                    cssClass: 'custom-star',
-                    clickHandlerFunc: function() {
-                        openModal(artist);
-                    }
-                });
+                const x = radius * Math.sin(phi) * Math.cos(theta);
+                const y = radius * Math.cos(phi);
+                const z = radius * Math.sin(phi) * Math.sin(theta);
 
-                searchableArtists.push({
-                    ...artist,
-                    pitch: pitch,
-                    yaw: yaw
-                });
+                starPositions.push(x, y, z);
+
+                const lat = 90 - (phi * 180 / Math.PI);
+                const lon = (theta * 180 / Math.PI) % 360;
+                searchableArtists.push({ ...artist, lat: lat, lon: lon });
             });
         }
 
-        const viewer = pannellum.viewer('panorama', {
-            type: 'equirectangular',
-            panorama: 'sky_360.jpg',
-            autoLoad: true,
-            autoRotate: -1.5,
-            compass: false,
-            showZoomCtrl: true,
-            pitch: 25,
-            minPitch: -15,
-            maxPitch: 90,
-            hfov: 100,
-            minHfov: 40,
-            maxHfov: 120,
-            hotSpots: hotSpotsList
+        const starsGeo = new THREE.BufferGeometry();
+        starsGeo.setAttribute('position', new THREE.Float32BufferAttribute(starPositions, 3));
+
+        const starsMat = new THREE.PointsMaterial({
+            size: 16,
+            map: createStarTexture(),
+            transparent: true,
+            depthWrite: false,
+            blending: THREE.AdditiveBlending
         });
 
-        viewer.on('mousedown', function() {
-            closeModal();
-            searchResults.style.display = 'none';
+        const starField = new THREE.Points(starsGeo, starsMat);
+        scene.add(starField);
+
+        // 5. Управление камерой
+        let isUserInteracting = false;
+        let onPointerDownMouseX = 0, onPointerDownMouseY = 0;
+        let lon = 0, onPointerDownLon = 0;
+        let lat = 25, onPointerDownLat = 25;
+        let targetLon = null, targetLat = null;
+        let autoRotate = true;
+
+        function onPointerDown(event) {
+            if (event.target.closest('#search-container') || event.target.closest('#art-modal')) return;
+            isUserInteracting = true;
+            autoRotate = false;
+            targetLon = null;
+            targetLat = null;
+            const clientX = event.clientX || (event.touches && event.touches[0].clientX);
+            const clientY = event.clientY || (event.touches && event.touches[0].clientY);
+            onPointerDownMouseX = clientX;
+            onPointerDownMouseY = clientY;
+            onPointerDownLon = lon;
+            onPointerDownLat = lat;
+        }
+
+        function onPointerMove(event) {
+            const clientX = event.clientX || (event.touches && event.touches[0].clientX);
+            const clientY = event.clientY || (event.touches && event.touches[0].clientY);
+
+            if (isUserInteracting) {
+                lon = (onPointerDownMouseX - clientX) * 0.15 + onPointerDownLon;
+                lat = (clientY - onPointerDownMouseY) * 0.15 + onPointerDownLat;
+                lat = Math.max(-15, Math.min(85, lat));
+            }
+            checkStarHover(clientX, clientY);
+        }
+
+        function onPointerUp(event) {
+            if (!isUserInteracting) return;
+            isUserInteracting = false;
+            const clientX = event.clientX || (event.changedTouches && event.changedTouches[0].clientX);
+            const clientY = event.clientY || (event.changedTouches && event.changedTouches[0].clientY);
+            
+            if (Math.hypot(clientX - onPointerDownMouseX, clientY - onPointerDownMouseY) < 5) {
+                handleStarClick(clientX, clientY);
+            }
+        }
+
+        document.addEventListener('mousedown', onPointerDown);
+        document.addEventListener('mousemove', onPointerMove);
+        document.addEventListener('mouseup', onPointerUp);
+        document.addEventListener('touchstart', onPointerDown, { passive: false });
+        document.addEventListener('touchmove', onPointerMove, { passive: false });
+        document.addEventListener('touchend', onPointerUp);
+
+        document.addEventListener('wheel', (event) => {
+            camera.fov = Math.max(35, Math.min(90, camera.fov + event.deltaY * 0.05));
+            camera.updateProjectionMatrix();
         });
 
-        // Логика работы поиска
+        // 6. Определение клика и наведения по 3D-звёздам
+        const raycaster = new THREE.Raycaster();
+        raycaster.params.Points.threshold = 12;
+        const mouse = new THREE.Vector2();
+        const tooltip = document.getElementById('star-tooltip');
+
+        function getIntersectedStarIndex(clientX, clientY) {
+            mouse.x = (clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(clientY / window.innerHeight) * 2 + 1;
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObject(starField);
+            return intersects.length > 0 ? intersects[0].index : -1;
+        }
+
+        function checkStarHover(clientX, clientY) {
+            const idx = getIntersectedStarIndex(clientX, clientY);
+            if (idx !== -1 && searchableArtists[idx]) {
+                document.body.style.cursor = 'pointer';
+                tooltip.textContent = searchableArtists[idx].name;
+                tooltip.style.left = clientX + 'px';
+                tooltip.style.top = clientY + 'px';
+                tooltip.style.display = 'block';
+            } else {
+                document.body.style.cursor = isUserInteracting ? 'grabbing' : 'grab';
+                tooltip.style.display = 'none';
+            }
+        }
+
+        function handleStarClick(clientX, clientY) {
+            const idx = getIntersectedStarIndex(clientX, clientY);
+            if (idx !== -1 && searchableArtists[idx]) {
+                openModal(searchableArtists[idx]);
+            } else {
+                closeModal();
+                searchResults.style.display = 'none';
+            }
+        }
+
+        // 7. Модальное окно и Поиск
+        const modal = document.getElementById('art-modal');
+        function openModal(artist) {
+            document.getElementById('modal-name').textContent = artist.name;
+            document.getElementById('modal-img').src = artist.art;
+            document.getElementById('modal-link').href = artist.link;
+            modal.style.display = 'block';
+        }
+        function closeModal() {
+            modal.style.display = 'none';
+            document.getElementById('modal-img').src = '';
+        }
+
         const searchInput = document.getElementById('search-input');
         const searchResults = document.getElementById('search-results');
 
         searchInput.addEventListener('input', function() {
             const query = this.value.trim().toLowerCase();
             searchResults.innerHTML = '';
+            if (!query) { searchResults.style.display = 'none'; return; }
 
-            if (!query) {
-                searchResults.style.display = 'none';
-                return;
-            }
-
-            // Ищем совпадения (показываем максимум 15 первых, чтобы список не тормозил)
-            const matches = searchableArtists
-                .filter(a => a.name.toLowerCase().includes(query))
-                .slice(0, 15);
-
+            const matches = searchableArtists.filter(a => a.name.toLowerCase().includes(query)).slice(0, 15);
             if (matches.length > 0) {
                 matches.forEach(artist => {
                     const div = document.createElement('div');
                     div.className = 'search-item';
                     div.textContent = artist.name;
-                    
-                    div.addEventListener('click', function() {
-                        // Плавно поворачиваем камеру к звезде и приближаем её
-                        viewer.lookAt(artist.pitch, artist.yaw, 65, 1000);
+                    div.addEventListener('click', () => {
+                        autoRotate = false;
+                        targetLon = artist.lon;
+                        targetLat = artist.lat;
                         searchResults.style.display = 'none';
                         searchInput.value = artist.name;
-                        
-                        // Открываем карточку сразу после подлёта камеры
-                        setTimeout(() => {
-                            openModal(artist);
-                        }, 1050);
+                        setTimeout(() => openModal(artist), 900);
                     });
-
                     searchResults.appendChild(div);
                 });
                 searchResults.style.display = 'block';
@@ -316,6 +369,39 @@
                 searchResults.appendChild(div);
                 searchResults.style.display = 'block';
             }
+        });
+
+        // 8. Главный цикл отрисовки
+        function animate() {
+            requestAnimationFrame(animate);
+
+            if (autoRotate) {
+                lon += 0.04;
+            } else if (targetLon !== null && targetLat !== null) {
+                lon += (targetLon - lon) * 0.08;
+                lat += (targetLat - lat) * 0.08;
+                if (Math.abs(targetLon - lon) < 0.2 && Math.abs(targetLat - lat) < 0.2) {
+                    targetLon = null;
+                    targetLat = null;
+                }
+            }
+
+            const phi = THREE.MathUtils.degToRad(90 - lat);
+            const theta = THREE.MathUtils.degToRad(lon);
+            const target = new THREE.Vector3(
+                500 * Math.sin(phi) * Math.cos(theta),
+                500 * Math.cos(phi),
+                500 * Math.sin(phi) * Math.sin(theta)
+            );
+            camera.lookAt(target);
+            renderer.render(scene, camera);
+        }
+        animate();
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
         });
     </script>
 </body>
