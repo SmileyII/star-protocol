@@ -3,169 +3,199 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Портфолио-день: Звёздное небо</title>
+    <title>Портфолио-день: Космическая сфера 360°</title>
     
-    <!-- Локальные стили Leaflet 1.9.4 -->
-    <link rel="stylesheet" href="leaflet.css" />
+    <!-- Локальные стили Pannellum -->
+    <link rel="stylesheet" href="pannellum.css" />
     
     <style>
-        html, body, #map {
+        html, body, #panorama {
             margin: 0;
             padding: 0;
             width: 100%;
             height: 100%;
             background-color: #050510;
+            overflow: hidden;
         }
 
-        /* Стиль светящейся звезды */
+        /* Стиль светящейся звезды в 3D-пространстве */
         .custom-star {
+            width: 10px;
+            height: 10px;
             background-color: #ffffff;
             border-radius: 50%;
-            box-shadow: 0 0 8px 2px rgba(255, 255, 255, 0.8), 0 0 15px 4px rgba(100, 180, 255, 0.6);
-            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            box-shadow: 0 0 8px 2px rgba(255, 255, 255, 0.9), 0 0 16px 5px rgba(100, 180, 255, 0.7);
             cursor: pointer;
+            transition: transform 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
         }
 
-        /* Эффект при наведении */
         .custom-star:hover {
             transform: scale(1.8);
             background-color: #ffe875;
-            box-shadow: 0 0 12px 4px rgba(255, 232, 117, 1);
+            box-shadow: 0 0 14px 5px rgba(255, 232, 117, 1);
             z-index: 1000 !important;
         }
 
-        /* Стили всплывающего окна */
-        .leaflet-popup-content-wrapper {
-            background: rgba(15, 18, 35, 0.95);
-            color: #ffffff;
-            border: 1px solid rgba(255, 255, 255, 0.2);
-            border-radius: 12px;
-        }
-        .leaflet-popup-tip {
-            background: rgba(15, 18, 35, 0.95);
-        }
-        .art-card {
+        /* Всплывающее окно с артом */
+        #art-modal {
+            display: none;
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(12, 15, 30, 0.95);
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            border-radius: 16px;
+            padding: 20px;
+            width: 280px;
+            max-width: 85vw;
             text-align: center;
+            color: #ffffff;
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            width: 220px;
+            box-shadow: 0 15px 40px rgba(0, 0, 0, 0.8);
+            z-index: 9999;
+            backdrop-filter: blur(8px);
         }
-        .art-card h3 {
-            margin: 0 0 10px 0;
-            font-size: 16px;
+
+        #art-modal h3 {
+            margin: 0 0 12px 0;
+            font-size: 18px;
             color: #ffe875;
         }
-        .art-card img {
+
+        #art-modal img {
             width: 100%;
-            max-height: 220px;
+            max-height: 280px;
             object-fit: cover;
-            border-radius: 8px;
-            margin-bottom: 12px;
+            border-radius: 10px;
+            margin-bottom: 15px;
             background: #1a1f3c;
         }
-        .art-card a {
-            display: inline-block;
-            padding: 8px 16px;
+
+        .modal-buttons {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+        }
+
+        .btn-link {
+            flex: 1;
+            padding: 10px 14px;
             background: #3b82f6;
             color: #ffffff;
             text-decoration: none;
-            border-radius: 6px;
+            border-radius: 8px;
             font-weight: bold;
             font-size: 14px;
             transition: background 0.2s;
         }
-        .art-card a:hover {
+
+        .btn-link:hover {
             background: #2563eb;
+        }
+
+        .btn-close {
+            padding: 10px 14px;
+            background: rgba(255, 255, 255, 0.15);
+            color: #ffffff;
+            border: none;
+            border-radius: 8px;
+            font-weight: bold;
+            font-size: 14px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .btn-close:hover {
+            background: rgba(255, 255, 255, 0.25);
         }
     </style>
 </head>
 <body>
 
-    <div id="map"></div>
+    <!-- Контейнер для 360 панорамы -->
+    <div id="panorama"></div>
 
-    <!-- Локальный скрипт Leaflet 1.9.4 -->
-    <script src="leaflet.js"></script>
+    <!-- Модальное окно для просмотра арта (одно на все 2000 звёзд — не нагружает память!) -->
+    <div id="art-modal">
+        <h3 id="modal-name">Имя художника</h3>
+        <img id="modal-img" src="" alt="Арт">
+        <div class="modal-buttons">
+            <a id="modal-link" class="btn-link" href="#" target="_blank">В канал</a>
+            <button class="btn-close" onclick="closeModal()">Закрыть</button>
+        </div>
+    </div>
+
+    <!-- Локальный скрипт Pannellum -->
+    <script src="pannellum.js"></script>
     <!-- Ваша база художников -->
     <script src="artists.js"></script>
 
     <script>
-        const w = 8000;
-        const h = 1080;
+        // Функции открытия и закрытия карточки художника
+        const modal = document.getElementById('art-modal');
+        const modalName = document.getElementById('modal-name');
+        const modalImg = document.getElementById('modal-img');
+        const modalLink = document.getElementById('modal-link');
 
-        // Настраиваем карту с плавной космической инерцией
-        const map = L.map('map', {
-            crs: L.CRS.Simple,
-            minZoom: -1,
-            maxZoom: 2,
-            preferCanvas: true,
-            inertia: true,
-            inertiaDeceleration: 2000, // Чем меньше число, тем дольше и плавнее скользит лента
-            inertiaMaxSpeed: 1500
-        });
-
-        // Рисуем 5 копий панорамы подряд, чтобы запаса хватало даже при самых резких бросках
-        const offsets = [-2, -1, 0, 1, 2];
-        
-        offsets.forEach(offset => {
-            const left = offset * w;
-            const right = (offset + 1) * w;
-            const bounds = L.latLngBounds(L.latLng(0, left), L.latLng(h, right));
-            L.imageOverlay('panorama_bg.jpg', bounds).addTo(map);
-        });
-
-        // Ограничиваем прокрутку только сверху и снизу (по горизонтали полная свобода)
-        const maxBounds = L.latLngBounds(L.latLng(-150, -w * 3), L.latLng(h + 150, w * 4));
-        map.setMaxBounds(maxBounds);
-
-        // Ставим камеру в центр
-        map.setView(L.latLng(h / 2, w / 2), 0);
-
-        // Тихая телепортация срабатывает ТОЛЬКО после того, как лента остановилась (не сбивает инерцию!)
-        map.on('moveend', function() {
-            const center = map.getCenter();
-            // Используем математический остаток, чтобы вернуть камеру в центральный сектор [0 ... w]
-            // даже если пользователь прокрутил сразу на 2-3 круга вперёд
-            let newLng = ((center.lng % w) + w) % w;
-            
-            if (Math.abs(center.lng - newLng) > 1) {
-                map.setView(L.latLng(center.lat, newLng), map.getZoom(), { animate: false });
-            }
-        });
-
-        // Генератор постоянных координат
-        function getPseudoRandom(seed) {
-            let x = Math.sin(seed * 9999) * 10000;
-            return x - Math.floor(x);
+        function openModal(artist) {
+            modalName.textContent = artist.name;
+            modalImg.src = artist.art;
+            modalLink.href = artist.link;
+            modal.style.display = 'block';
         }
 
-        const starIcon = L.divIcon({
-            className: 'custom-star',
-            iconSize: L.point(8, 8),
-            iconAnchor: L.point(4, 4)
-        });
+        function closeModal() {
+            modal.style.display = 'none';
+            modalImg.src = ''; // Очищаем картинку при закрытии
+        }
 
-        // Расставляем звёзды на всех 5 копиях ленты
+        // Формируем список звёзд для Pannellum
+        const hotSpotsList = [];
+
         if (typeof artistsData !== 'undefined') {
-            artistsData.forEach((artist, index) => {
-                const padding = 50;
-                const y = padding + getPseudoRandom(index + 1) * (h - padding * 2);
-                const baseX = padding + getPseudoRandom((index + 1) * 77) * (w - padding * 2);
+            const total = artistsData.length;
+            const goldenRatio = (1 + Math.sqrt(5)) / 2;
 
-                offsets.forEach(offset => {
-                    const marker = L.marker(L.latLng(y, baseX + offset * w), { icon: starIcon }).addTo(map);
+            artistsData.forEach((artist, i) => {
+                // Равномерное распределение точек по сфере (Сфера Фибоначчи)
+                // Оставляем небольшие отступы от самого зенита и надира (от -75° до +75°)
+                const y = 1 - (2 * (i + 0.5)) / total;
+                const pitch = Math.asin(y * 0.92) * (180 / Math.PI); 
+                
+                // Долгота от -180° до +180°
+                let yaw = ((i * 360) / goldenRatio) % 360;
+                if (yaw > 180) yaw -= 360;
 
-                    marker.on('click', function() {
-                        const popupContent = `
-                            <div class="art-card">
-                                <h3>${artist.name}</h3>
-                                <img src="${artist.art}" alt="Арт от ${artist.name}">
-                                <a href="${artist.link}" target="_blank">Перейти в канал</a>
-                            </div>
-                        `;
-                        marker.bindPopup(popupContent).openPopup();
-                    });
+                hotSpotsList.push({
+                    pitch: pitch,
+                    yaw: yaw,
+                    cssClass: 'custom-star',
+                    clickHandlerFunc: function() {
+                        openModal(artist);
+                    }
                 });
             });
         }
+
+        // Запускаем 360° сцену
+        const viewer = pannellum.viewer('panorama', {
+            type: 'equirectangular',
+            panorama: 'sky_360.jpg',
+            autoLoad: true,
+            autoRotate: -1.5, // Медленное вращение космоса при простое (остановится при касании)
+            compass: false,
+            showZoomCtrl: true,
+            hfov: 100, // Угол обзора камеры
+            minHfov: 40, // Максимальное приближение
+            maxHfov: 120, // Максимальное отдаление
+            hotSpots: hotSpotsList
+        });
+
+        // Закрываем карточку при клике по пустому месту неба
+        viewer.on('mousedown', function() {
+            closeModal();
+        });
     </script>
 </body>
 </html>
