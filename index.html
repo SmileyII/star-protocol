@@ -216,37 +216,39 @@
         const w = 8000;
         const h = 1080;
 
-        // Вычисляем идеальный стартовый зум, чтобы высота картинки (1080px) точно заполняла экран
+        // Идеальный стартовый зум по высоте экрана
         const fitZoom = Math.log2(window.innerHeight / h);
 
         const map = L.map('map', {
             crs: L.CRS.Simple,
-            minZoom: fitZoom,     // Не даём отдалить сильнее высоты экрана (не будет чёрных полос)
-            maxZoom: fitZoom + 2, // Разрешаем приближать звёзды в 4 раза
-            maxBoundsViscosity: 1.0, // ЖЁСТКАЯ стена сверху и снизу (утянуть в пустоту невозможно)
+            minZoom: fitZoom,
+            maxZoom: fitZoom + 2,
+            maxBoundsViscosity: 1.0,
             preferCanvas: true,
             inertia: true,
-            inertiaDeceleration: 2000,
-            inertiaMaxSpeed: 1500
+            inertiaDeceleration: 1800, // Мягкое, плавное торможение
+            inertiaMaxSpeed: 1800,
+            zoomSnap: 0.1
         });
 
-        // Рисуем 5 копий ленты подряд для плавного бесконечного вращения влево и вправо
+        // Рисуем 5 копий ленты подряд (общая ширина 40 000 пикселей — хватит на 5 полных оборотов подряд без скачков)
         const offsets = [-2, -1, 0, 1, 2];
         offsets.forEach(offset => {
             const bounds = L.latLngBounds(L.latLng(0, offset * w), L.latLng(h, (offset + 1) * w));
             L.imageOverlay('panorama_bg.jpg', bounds).addTo(map);
         });
 
-        // Жёстко фиксируем верхний (h) и нижний (0) края картинки
-        const maxBounds = L.latLngBounds(L.latLng(0, -w * 3), L.latLng(h, w * 4));
+        // Жёстко фиксируем только верх и низ, а по бокам даём огромный простор
+        const maxBounds = L.latLngBounds(L.latLng(0, -w * 10), L.latLng(h, w * 11));
         map.setMaxBounds(maxBounds);
         map.setView(L.latLng(h / 2, w / 2), fitZoom);
 
-        // Тихий возврат камеры в центральный сектор после остановки инерции
-        map.on('moveend', function() {
+        // Плавное зацикливание БЕЗ дёрганий: возвращаем в центр только если укрутили больше чем на 1.5 круга
+        // Делаем это только в момент нового касания/нажатия (movestart), когда глаз не замечает переключения!
+        map.on('mousedown touchstart', function() {
             const center = map.getCenter();
-            let newLng = ((center.lng % w) + w) % w;
-            if (Math.abs(center.lng - newLng) > 1) {
+            if (center.lng < -w || center.lng > w * 2) {
+                let newLng = ((center.lng % w) + w) % w;
                 map.setView(L.latLng(center.lat, newLng), map.getZoom(), { animate: false });
             }
         });
@@ -275,26 +277,26 @@
             `;
         }
 
-        // Расставляем звёзды
+        // Расставляем звёзды на всех 5 секторах, чтобы ни один сектор не оставался пустым при быстром вращении
         if (typeof artistsData !== 'undefined') {
             artistsData.forEach((artist, index) => {
                 const padding = 60;
                 const y = padding + getPseudoRandom(index + 1) * (h - padding * 2);
                 const baseX = padding + getPseudoRandom((index + 1) * 77) * (w - padding * 2);
 
-                const mainMarker = L.marker(L.latLng(y, baseX), { icon: starIcon }).addTo(map);
-                mainMarker.on('click', () => mainMarker.bindPopup(createPopupContent(artist)).openPopup());
+                let centerMarker = null;
 
-                [-1, 1].forEach(offset => {
-                    const cloneMarker = L.marker(L.latLng(y, baseX + offset * w), { icon: starIcon }).addTo(map);
-                    cloneMarker.on('click', () => cloneMarker.bindPopup(createPopupContent(artist)).openPopup());
+                offsets.forEach(offset => {
+                    const marker = L.marker(L.latLng(y, baseX + offset * w), { icon: starIcon }).addTo(map);
+                    marker.on('click', () => marker.bindPopup(createPopupContent(artist)).openPopup());
+                    if (offset === 0) centerMarker = marker;
                 });
 
                 searchableArtists.push({
                     ...artist,
                     y: y,
                     x: baseX,
-                    marker: mainMarker
+                    marker: centerMarker
                 });
             });
         }
@@ -318,6 +320,13 @@
                         searchResults.style.display = 'none';
                         searchInput.value = artist.name;
                         
+                        // Сначала незаметно возвращаем камеру в центральный сектор, если ушли далеко
+                        const center = map.getCenter();
+                        if (center.lng < 0 || center.lng > w) {
+                            let newLng = ((center.lng % w) + w) % w;
+                            map.setView(L.latLng(center.lat, newLng), map.getZoom(), { animate: false });
+                        }
+
                         map.flyTo(L.latLng(artist.y, artist.x), fitZoom + 1.2, { duration: 1.2 });
                         setTimeout(() => {
                             artist.marker.bindPopup(createPopupContent(artist)).openPopup();
