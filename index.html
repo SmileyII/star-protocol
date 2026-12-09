@@ -216,27 +216,31 @@
         const w = 8000;
         const h = 1080;
 
+        // Вычисляем идеальный стартовый зум, чтобы высота картинки (1080px) точно заполняла экран
+        const fitZoom = Math.log2(window.innerHeight / h);
+
         const map = L.map('map', {
             crs: L.CRS.Simple,
-            minZoom: -1,
-            maxZoom: 2,
+            minZoom: fitZoom,     // Не даём отдалить сильнее высоты экрана (не будет чёрных полос)
+            maxZoom: fitZoom + 2, // Разрешаем приближать звёзды в 4 раза
+            maxBoundsViscosity: 1.0, // ЖЁСТКАЯ стена сверху и снизу (утянуть в пустоту невозможно)
             preferCanvas: true,
             inertia: true,
             inertiaDeceleration: 2000,
             inertiaMaxSpeed: 1500
         });
 
-        // Рисуем 5 копий ленты подряд для плавного бесконечного вращения в любую сторону
+        // Рисуем 5 копий ленты подряд для плавного бесконечного вращения влево и вправо
         const offsets = [-2, -1, 0, 1, 2];
         offsets.forEach(offset => {
             const bounds = L.latLngBounds(L.latLng(0, offset * w), L.latLng(h, (offset + 1) * w));
             L.imageOverlay('panorama_bg.jpg', bounds).addTo(map);
         });
 
-        // Ограничиваем прокрутку сверху и снизу
-        const maxBounds = L.latLngBounds(L.latLng(-100, -w * 3), L.latLng(h + 100, w * 4));
+        // Жёстко фиксируем верхний (h) и нижний (0) края картинки
+        const maxBounds = L.latLngBounds(L.latLng(0, -w * 3), L.latLng(h, w * 4));
         map.setMaxBounds(maxBounds);
-        map.setView(L.latLng(h / 2, w / 2), 0);
+        map.setView(L.latLng(h / 2, w / 2), fitZoom);
 
         // Тихий возврат камеры в центральный сектор после остановки инерции
         map.on('moveend', function() {
@@ -271,18 +275,16 @@
             `;
         }
 
-        // Расставляем звёзды (оптимизировано под 2000 авторов: дублируем только краевые зоны для бесшовности)
+        // Расставляем звёзды
         if (typeof artistsData !== 'undefined') {
             artistsData.forEach((artist, index) => {
                 const padding = 60;
                 const y = padding + getPseudoRandom(index + 1) * (h - padding * 2);
                 const baseX = padding + getPseudoRandom((index + 1) * 77) * (w - padding * 2);
 
-                // Основной маркер в центральной ленте
                 const mainMarker = L.marker(L.latLng(y, baseX), { icon: starIcon }).addTo(map);
                 mainMarker.on('click', () => mainMarker.bindPopup(createPopupContent(artist)).openPopup());
 
-                // Соседние копии (для бесшовных стыков слева и справа)
                 [-1, 1].forEach(offset => {
                     const cloneMarker = L.marker(L.latLng(y, baseX + offset * w), { icon: starIcon }).addTo(map);
                     cloneMarker.on('click', () => cloneMarker.bindPopup(createPopupContent(artist)).openPopup());
@@ -316,8 +318,7 @@
                         searchResults.style.display = 'none';
                         searchInput.value = artist.name;
                         
-                        // Плавно перелетаем к звезде и открываем карточку
-                        map.flyTo(L.latLng(artist.y, artist.x), 1, { duration: 1.2 });
+                        map.flyTo(L.latLng(artist.y, artist.x), fitZoom + 1.2, { duration: 1.2 });
                         setTimeout(() => {
                             artist.marker.bindPopup(createPopupContent(artist)).openPopup();
                         }, 1250);
