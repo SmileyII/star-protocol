@@ -346,6 +346,45 @@
         });
 
         map.on('click', () => { searchResults.style.display = 'none'; });
+
+        /* Адаптация под смартфоны (увеличиваем звёзды и поправляем поиск) */
+        @media (max-width: 768px) {
+            .custom-star {
+                width: 12px !important;
+                height: 12px !important;
+                margin-left: -6px !important;
+                margin-top: -6px !important;
+            }
+            #search-container {
+                top: 12px;
+                left: 55px; /* Сдвигаем чуть правее, чтобы не наезжать на кнопки +/- */
+                transform: none;
+                width: calc(100vw - 70px);
+                max-width: none;
+            }
+            .art-card {
+                width: 200px;
+            }
+        }
+
+        // Автоматическая подстройка масштаба при повороте смартфона (вертикально / горизонтально)
+        window.addEventListener('resize', function() {
+            const newFitZoom = Math.log2(window.innerHeight / h);
+            const currentZoom = map.getZoom();
+            const oldMinZoom = map.getMinZoom();
+
+            map.setMinZoom(newFitZoom);
+            map.setMaxZoom(newFitZoom + 2);
+
+            // Если пользователь смотрел общий план (не приближал), плавно подгоняем картинку под новую высоту
+            if (currentZoom <= oldMinZoom + 0.1) {
+                map.setZoom(newFitZoom, { animate: false });
+            }
+            
+            // Пересчитываем размеры контейнера Leaflet
+            map.invalidateSize();
+        });
+        
     </script>
 </body>
 </html>
