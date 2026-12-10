@@ -191,6 +191,50 @@
                 width: 200px;
             }
         }
+
+        /* Тёмный космический дизайн для кнопок зума и интерфейса Leaflet */
+        .leaflet-control-zoom {
+            border: 1px solid rgba(255, 255, 255, 0.25) !important;
+            border-radius: 12px !important;
+            overflow: hidden;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.6) !important;
+        }
+        .leaflet-control-zoom a {
+            background-color: rgba(12, 15, 30, 0.85) !important;
+            color: #ffffff !important;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.15) !important;
+            backdrop-filter: blur(8px);
+            transition: background 0.2s, color 0.2s;
+        }
+        .leaflet-control-zoom a:last-child {
+            border-bottom: none !important;
+        }
+        .leaflet-control-zoom a:hover {
+            background-color: rgba(255, 232, 117, 0.2) !important;
+            color: #ffe875 !important;
+        }
+        .leaflet-control-zoom a.leaflet-disabled {
+            background-color: rgba(12, 15, 30, 0.5) !important;
+            color: rgba(255, 255, 255, 0.25) !important;
+        }
+
+        /* Тёмная нижняя плашка и крестик закрытия карточки */
+        .leaflet-control-attribution {
+            background: rgba(12, 15, 30, 0.7) !important;
+            color: rgba(255, 255, 255, 0.4) !important;
+        }
+        .leaflet-control-attribution a {
+            color: rgba(255, 232, 117, 0.6) !important;
+        }
+        .leaflet-popup-close-button {
+            color: rgba(255, 255, 255, 0.7) !important;
+            font-size: 20px !important;
+            padding: 6px 8px !important;
+        }
+        .leaflet-popup-close-button:hover {
+            color: #ffe875 !important;
+        }
+        
     </style>
 </head>
 <body>
@@ -234,31 +278,43 @@
 
         const w = 8000;
         const h = 1080;
-        const fitZoom = Math.log2(window.innerHeight / h);
+        const offsets = [-3, -2, -1, 0, 1, 2, 3]; // 7 копий подряд — огромный запас по бокам
+
+        // Функция расчёта идеального зума, чтобы НИКОГДА не было чёрных полос ни сверху, ни сбоку
+        function getMinFitZoom() {
+            const zoomByHeight = Math.log2(window.innerHeight / h);
+            const zoomByWidth = Math.log2(window.innerWidth / (w * 3));
+            return Math.max(zoomByHeight, zoomByWidth);
+        }
+
+        const startZoom = getMinFitZoom();
 
         const map = L.map('map', {
             crs: L.CRS.Simple,
-            minZoom: fitZoom,
-            maxZoom: fitZoom + 2,
+            minZoom: startZoom,
+            maxZoom: startZoom + 2.5,
             maxBoundsViscosity: 1.0,
             preferCanvas: true,
             inertia: true,
             inertiaDeceleration: 1800,
             inertiaMaxSpeed: 1800,
-            zoomSnap: 0.1
+            zoomSnap: 0.05
         });
 
-        const offsets = [-2, -1, 0, 1, 2];
+        // Рисуем 7 копий фона подряд
         offsets.forEach(offset => {
             const bounds = L.latLngBounds(L.latLng(0, offset * w), L.latLng(h, (offset + 1) * w));
             L.imageOverlay('panorama_bg.jpg', bounds).addTo(map);
         });
 
-        const maxBounds = L.latLngBounds(L.latLng(0, -w * 10), L.latLng(h, w * 11));
+        // Жёсткие границы по высоте [0 .. h] и широкий коридор по ширине [-3w .. 4w]
+        const maxBounds = L.latLngBounds(L.latLng(0, -w * 3), L.latLng(h, w * 4));
         map.setMaxBounds(maxBounds);
-        map.setView(L.latLng(h / 2, w / 2), fitZoom);
+        map.setView(L.latLng(h / 2, w / 2), startZoom);
 
-        map.on('mousedown touchstart', function() {
+        // Тихий возврат в центральный сектор после остановки, если укрутили дальше 1 круга
+        // Запас в 3 копии по бокам гарантирует, что чернота не покажется даже при самом сильном броске
+        map.on('moveend', function() {
             const center = map.getCenter();
             if (center.lng < -w || center.lng > w * 2) {
                 let newLng = ((center.lng % w) + w) % w;
@@ -287,6 +343,7 @@
                    '</div>';
         }
 
+        // Расставляем звёзды (основные в центре + копии на соседних полотнах для бесшовности)
         if (typeof artistsData !== 'undefined') {
             artistsData.forEach((artist, index) => {
                 const padding = 60;
@@ -295,7 +352,7 @@
 
                 let centerMarker = null;
 
-                offsets.forEach(offset => {
+                [-2, -1, 0, 1, 2].forEach(offset => {
                     const marker = L.marker(L.latLng(y, baseX + offset * w), { icon: starIcon }).addTo(map);
                     marker.on('click', () => marker.bindPopup(createPopupContent(artist)).openPopup());
                     if (offset === 0) centerMarker = marker;
@@ -312,6 +369,7 @@
             });
         }
 
+        // Поиск по нику
         const searchInput = document.getElementById('search-input');
         const searchResults = document.getElementById('search-results');
 
@@ -336,7 +394,7 @@
                             map.setView(L.latLng(center.lat, newLng), map.getZoom(), { animate: false });
                         }
 
-                        map.flyTo(L.latLng(artist.y, artist.x), fitZoom + 1.2, { duration: 1.2 });
+                        map.flyTo(L.latLng(artist.y, artist.x), getMinFitZoom() + 1.2, { duration: 1.2 });
                         setTimeout(() => {
                             artist.marker.bindPopup(createPopupContent(artist)).openPopup();
                         }, 1250);
@@ -356,13 +414,14 @@
 
         map.on('click', () => { searchResults.style.display = 'none'; });
 
+        // Подстройка при изменении размера окна или повороте смартфона
         window.addEventListener('resize', function() {
-            const newFitZoom = Math.log2(window.innerHeight / h);
+            const newFitZoom = getMinFitZoom();
             const currentZoom = map.getZoom();
             const oldMinZoom = map.getMinZoom();
 
             map.setMinZoom(newFitZoom);
-            map.setMaxZoom(newFitZoom + 2);
+            map.setMaxZoom(newFitZoom + 2.5);
 
             if (currentZoom <= oldMinZoom + 0.1) {
                 map.setZoom(newFitZoom, { animate: false });
