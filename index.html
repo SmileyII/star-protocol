@@ -282,41 +282,26 @@
         }
 
         const searchableArtists = [];
-        const allStarsForTwinkle = []; // Список звёзд для плавного мерцания
+        const allStarsForTwinkle = [];
 
-        // Правильное кодирование пути (защищает символы #, ?, пробелы и кириллицу)
         function buildSafeUrl(folder, fileName) {
             return folder + '/' + encodeURIComponent(fileName);
         }
 
-        // Умный перебор папок (arts -> arts2 -> arts3) и расширений (.webp -> .jpg -> .png)
         window.tryNextFolder = function(imgElement, originalPath) {
             const rawName = originalPath.split('/').pop();
-            const extMatch = rawName.match(/\.[^/.]+$/);
-            const ext = extMatch ? extMatch[0] : '.webp'; // Исходное расширение (обычно .webp)
-            const baseName = rawName.replace(/\.[^/.]+$/, ""); // Имя без расширения
-            
-            // Создаём имя без суффикса "_результат" (на случай, если в базе оно есть, а в папке нет)
-            const cleanBaseName = baseName.replace(/_результат$/i, "");
-            const cleanRawName = cleanBaseName + ext;
-
+            const baseName = rawName.replace(/\.[^/.]+$/, "");
             const step = parseInt(imgElement.getAttribute('data-step') || '1', 10);
 
             const candidates = [
-                // 1. Сначала ищем исходное имя в остальных папках
                 buildSafeUrl('arts2', rawName),
                 buildSafeUrl('arts3', rawName),
-                // 2. Затем ищем имя БЕЗ "_результат" во всех трёх папках
-                buildSafeUrl('arts', cleanRawName),
-                buildSafeUrl('arts2', cleanRawName),
-                buildSafeUrl('arts3', cleanRawName),
-                // 3. На всякий случай проверяем .jpg (с суффиксом и без)
                 buildSafeUrl('arts', baseName + '.jpg'),
                 buildSafeUrl('arts2', baseName + '.jpg'),
                 buildSafeUrl('arts3', baseName + '.jpg'),
-                buildSafeUrl('arts', cleanBaseName + '.jpg'),
-                buildSafeUrl('arts2', cleanBaseName + '.jpg'),
-                buildSafeUrl('arts3', cleanBaseName + '.jpg')
+                buildSafeUrl('arts', baseName + '.png'),
+                buildSafeUrl('arts2', baseName + '.png'),
+                buildSafeUrl('arts3', baseName + '.png')
             ];
 
             if (step <= candidates.length) {
@@ -324,7 +309,6 @@
                 imgElement.src = candidates[step - 1];
             } else {
                 imgElement.onerror = null;
-                console.warn('Не удалось найти файл ни в одной папке:', rawName);
             }
         };
 
@@ -347,23 +331,91 @@
             autoPanPaddingBottomRight: L.point(20, 20)
         };
 
+        // Новая холодная космическая палитра (белый, голубой, фиолетовый, индиго)
         const starPalette = [
-            { fill: '#ffffff', glow: '#a5d8ff' },
-            { fill: '#ffe875', glow: '#fbbf24' },
-            { fill: '#e0e7ff', glow: '#818cf8' },
-            { fill: '#bae6fd', glow: '#38bdf8' }
+            { fill: '#ffffff', glow: '#bae6fd' }, // Ярко-белая с ледяным ореолом
+            { fill: '#e0e7ff', glow: '#a855f7' }, // Белая с фиолетовым сиянием
+            { fill: '#bae6fd', glow: '#38bdf8' }, // Нежно-голубая
+            { fill: '#d8b4fe', glow: '#9333ea' }  // Сиренево-фиолетовая
         ];
 
         const isMobile = window.innerWidth <= 768;
 
-        if (typeof artistsData !== 'undefined') {
+        // Очистка строки от декоративных палочек и символов для умного поиска
+        function normalizeForSearch(str) {
+            if (!str) return '';
+            return str.toLowerCase().replace(/[|｜¦/\\_\-\.\[\]\(\)\{\}•·★☆✦✧]/g, ' ').replace(/\s+/g, ' ').trim();
+        }
+
+        // Функция расстановки звёзд с учётом туманностей и минимальной дистанции друг от друга
+        function placeStarsOnSky(brightnessData, imgW, imgH) {
+            if (typeof artistsData === 'undefined') return;
+
+            const placedCoords = [];
+            const minDistance = 42; // Минимальное расстояние между центрами звёзд в пикселях (защита от слипания!)
+            const padding = 45;
+
             artistsData.forEach((artist, index) => {
-                const padding = 45;
-                const y = padding + getPseudoRandom(index + 1) * (h - padding * 2);
-                const baseX = padding + getPseudoRandom((index + 1) * 77) * (w - padding * 2);
+                let x = 0;
+                let y = 0;
+                let attempt = 0;
+                let accepted = false;
+
+                // Пробуем до 80 раз найти место подальше от других звёзд и не на яркой туманности
+                while (attempt < 80 && !accepted) {
+                    const seed1 = index * 137 + attempt * 31 + 1;
+                    const seed2 = index * 251 + attempt * 73 + 7;
+
+                    y = padding + getPseudoRandom(seed1) * (h - padding * 2);
+                    x = padding + getPseudoRandom(seed2) * (w - padding * 2);
+
+                    // 1. Проверяем яркость фона (избегаем туманностей)
+                    let isNebula = false;
+                    if (brightnessData) {
+                        const px = Math.floor((x / w) * imgW);
+                        // В Leaflet Y=0 снизу, на картинке Y=0 сверху — переворачиваем координату
+                        const py = Math.floor(((h - y) / h) * imgH);
+                        const idx = (py * imgW + px) * 4;
+                        const r = brightnessData[idx];
+                        const g = brightnessData[idx + 1];
+                        const b = brightnessData[idx + 2];
+                        const brightness = (r + g + b) / 3;
+
+                        // Если пиксель слишком яркий (> 42 из 255) — это туманность или луч, пропускаем
+                        if (brightness > 42) {
+                            isNebula = true;
+                        }
+                    }
+
+                    if (isNebula) {
+                        attempt++;
+                        continue;
+                    }
+
+                    // 2. Проверяем, нет ли рядом другой звезды (уменьшаем требование к дистанции, если попыток уже много)
+                    const currentMinDist = attempt > 50 ? minDistance * 0.65 : minDistance;
+                    let tooClose = false;
+
+                    for (let j = placedCoords.length - 1; j >= 0; j--) {
+                        const dx = Math.abs(placedCoords[j].x - x);
+                        if (dx > currentMinDist) continue;
+                        const dy = Math.abs(placedCoords[j].y - y);
+                        if (dx * dx + dy * dy < currentMinDist * currentMinDist) {
+                            tooClose = true;
+                            break;
+                        }
+                    }
+
+                    if (!tooClose) {
+                        accepted = true;
+                    }
+                    attempt++;
+                }
+
+                placedCoords.push({ x: x, y: y });
 
                 const colorSet = starPalette[index % starPalette.length];
-                const baseRadius = (isMobile ? 2.8 : 2.0) + getPseudoRandom(index * 13) * 1.6;
+                const baseRadius = (isMobile ? 2.8 : 2.0) + getPseudoRandom(index * 13) * 1.5;
 
                 const currentStarStyle = {
                     radius: baseRadius,
@@ -377,7 +429,7 @@
                 let centerMarker = null;
 
                 [-1, 0, 1].forEach(offset => {
-                    const marker = L.circleMarker(L.latLng(y, baseX + offset * w), currentStarStyle).addTo(map);
+                    const marker = L.circleMarker(L.latLng(y, x + offset * w), currentStarStyle).addTo(map);
                     marker.isHovered = false;
                     marker.baseStyle = currentStarStyle;
                     marker.twinklePhase = getPseudoRandom(index + offset) * Math.PI * 2;
@@ -385,10 +437,10 @@
                     marker.on('mouseover', function() {
                         this.isHovered = true;
                         this.setStyle({ 
-                            fillColor: '#ffe875', 
-                            color: '#ffe875',
+                            fillColor: '#ffffff', 
+                            color: '#c084fc',
                             fillOpacity: 1, 
-                            opacity: 0.65,
+                            opacity: 0.75,
                             weight: 6,
                             radius: baseRadius + 2 
                         });
@@ -404,18 +456,46 @@
                     if (offset === 0) centerMarker = marker;
                 });
 
+                // Формируем единую поисковую строку из Ника + Имени файла + Ссылки
+                const fileNameClean = artist.art.split('/').pop().replace(/\.[^/.]+$/, "");
+                const searchBlob = normalizeForSearch(artist.name + ' ' + fileNameClean + ' ' + artist.link);
+
                 searchableArtists.push({
                     name: artist.name,
                     art: artist.art,
                     link: artist.link,
+                    searchBlob: searchBlob,
                     y: y,
-                    x: baseX,
+                    x: x,
                     marker: centerMarker
                 });
             });
         }
 
-        // Оптимизированное плавное мерцание звёзд (обновляет небольшую группу за раз без лагов)
+        // Загружаем фоновую картинку в невидимый Canvas для анализа туманностей перед стартом звёзд
+        const bgAnalyzerImg = new Image();
+        bgAnalyzerImg.src = 'panorama_bg.jpg';
+        bgAnalyzerImg.onload = function() {
+            try {
+                // Сжимаем для быстрого анализа (1000 x 135 пикселей анализируются за 1 миллисекунду)
+                const sampleW = 1000;
+                const sampleH = 135;
+                const offCanvas = document.createElement('canvas');
+                offCanvas.width = sampleW;
+                offCanvas.height = sampleH;
+                const ctx = offCanvas.getContext('2d');
+                ctx.drawImage(bgAnalyzerImg, 0, 0, sampleW, sampleH);
+                const imgData = ctx.getImageData(0, 0, sampleW, sampleH).data;
+                placeStarsOnSky(imgData, sampleW, sampleH);
+            } catch (e) {
+                placeStarsOnSky(null, 0, 0);
+            }
+        };
+        bgAnalyzerImg.onerror = function() {
+            placeStarsOnSky(null, 0, 0);
+        };
+
+        // Плавное мерцание звёзд
         let twinkleCursor = 0;
         let isDraggingMap = false;
         map.on('movestart', () => { isDraggingMap = true; });
@@ -425,7 +505,7 @@
             if (isDraggingMap || document.hidden || allStarsForTwinkle.length === 0) return;
 
             const time = Date.now() * 0.003;
-            const batchSize = 80; // Мерцает по 80 звёзд за такт — плавно и без нагрузки на CPU
+            const batchSize = 80;
 
             for (let i = 0; i < batchSize; i++) {
                 const star = allStarsForTwinkle[twinkleCursor];
@@ -433,27 +513,31 @@
 
                 if (!star || star.isHovered) continue;
 
-                const wave = Math.sin(time + star.twinklePhase); // от -1 до 1
-                const newFillOpacity = 0.6 + wave * 0.35;        // от 0.25 до 0.95
-                const newGlowOpacity = 0.2 + wave * 0.2;         // от 0.0 до 0.4
-
+                const wave = Math.sin(time + star.twinklePhase);
                 star.setStyle({
-                    fillOpacity: newFillOpacity,
-                    opacity: Math.max(0.05, newGlowOpacity)
+                    fillOpacity: 0.6 + wave * 0.35,
+                    opacity: Math.max(0.05, 0.2 + wave * 0.2)
                 });
             }
         }, 90);
 
-        // Поиск по нику
+        // Умный поиск по нику, названию файла и ссылке
         const searchInput = document.getElementById('search-input');
         const searchResults = document.getElementById('search-results');
 
         searchInput.addEventListener('input', function() {
-            const query = this.value.trim().toLowerCase();
+            const rawQuery = this.value;
+            const cleanQuery = normalizeForSearch(rawQuery);
             searchResults.innerHTML = '';
-            if (!query) { searchResults.style.display = 'none'; return; }
 
-            const matches = searchableArtists.filter(a => a.name.toLowerCase().includes(query)).slice(0, 15);
+            if (!rawQuery.trim()) { searchResults.style.display = 'none'; return; }
+
+            // Ищем и по очищенной строке (без палочек |), и по точному совпадению
+            const matches = searchableArtists.filter(a => {
+                if (cleanQuery && a.searchBlob.includes(cleanQuery)) return true;
+                return a.name.toLowerCase().includes(rawQuery.trim().toLowerCase());
+            }).slice(0, 15);
+
             if (matches.length > 0) {
                 matches.forEach(artist => {
                     const div = document.createElement('div');
@@ -476,8 +560,7 @@
                     });
                     searchResults.appendChild(div);
                 });
-
-            searchResults.style.display = 'block';
+                searchResults.style.display = 'block';
             } else {
                 const div = document.createElement('div');
                 div.className = 'search-item';
@@ -504,39 +587,6 @@
 
             map.invalidateSize();
         });
-
-        window.checkBrokenArts = async function() {
-            console.log('Начинаю проверку всех ' + artistsData.length + ' художников...');
-            const broken = [];
-            const folders = ['arts', 'arts2', 'arts3'];
-
-            for (let i = 0; i < artistsData.length; i++) {
-                const artist = artistsData[i];
-                const rawName = artist.art.split('/').pop();
-                let found = false;
-
-                for (const folder of folders) {
-                    const url = folder + '/' + encodeURIComponent(rawName);
-                    try {
-                        const res = await fetch(url, { method: 'HEAD' });
-                        if (res.ok) {
-                            found = true;
-                            break;
-                        }
-                    } catch (e) {}
-                }
-
-                if (!found) {
-                    broken.push((i + 1) + '. ' + artist.name + ' -> ожидался файл: ' + rawName);
-                }
-            }
-
-            console.log('=== ПРОВЕРКА ЗАВЕРШЕНА ===');
-            console.log('Не найдено картинок: ' + broken.length);
-            if (broken.length > 0) {
-                console.log(broken.join('\n'));
-            }
-        };
     </script>
 </body>
 </html>
