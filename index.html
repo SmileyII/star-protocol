@@ -292,18 +292,31 @@
         // Умный перебор папок (arts -> arts2 -> arts3) и расширений (.webp -> .jpg -> .png)
         window.tryNextFolder = function(imgElement, originalPath) {
             const rawName = originalPath.split('/').pop();
+            const extMatch = rawName.match(/\.[^/.]+$/);
+            const ext = extMatch ? extMatch[0] : '.webp'; // Исходное расширение (обычно .webp)
             const baseName = rawName.replace(/\.[^/.]+$/, ""); // Имя без расширения
+            
+            // Создаём имя без суффикса "_результат" (на случай, если в базе оно есть, а в папке нет)
+            const cleanBaseName = baseName.replace(/_результат$/i, "");
+            const cleanRawName = cleanBaseName + ext;
+
             const step = parseInt(imgElement.getAttribute('data-step') || '1', 10);
 
             const candidates = [
+                // 1. Сначала ищем исходное имя в остальных папках
                 buildSafeUrl('arts2', rawName),
                 buildSafeUrl('arts3', rawName),
+                // 2. Затем ищем имя БЕЗ "_результат" во всех трёх папках
+                buildSafeUrl('arts', cleanRawName),
+                buildSafeUrl('arts2', cleanRawName),
+                buildSafeUrl('arts3', cleanRawName),
+                // 3. На всякий случай проверяем .jpg (с суффиксом и без)
                 buildSafeUrl('arts', baseName + '.jpg'),
                 buildSafeUrl('arts2', baseName + '.jpg'),
                 buildSafeUrl('arts3', baseName + '.jpg'),
-                buildSafeUrl('arts', baseName + '.png'),
-                buildSafeUrl('arts2', baseName + '.png'),
-                buildSafeUrl('arts3', baseName + '.png')
+                buildSafeUrl('arts', cleanBaseName + '.jpg'),
+                buildSafeUrl('arts2', cleanBaseName + '.jpg'),
+                buildSafeUrl('arts3', cleanBaseName + '.jpg')
             ];
 
             if (step <= candidates.length) {
