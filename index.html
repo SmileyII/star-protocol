@@ -256,6 +256,10 @@
                 opacity: 1;
             }
         }
+
+        .leaflet-popup-tip-container {
+    display: none !important;
+}
     </style>
 </head>
 <body>
@@ -387,14 +391,18 @@
                    '</div>';
         }
 
-        function getPopupOptions(yCoord) {
+        function getPopupOptions(yCoord, xCoord) {
             const isHighStar = yCoord > h * 0.62;
+            
+            const shiftX = (xCoord !== undefined && xCoord > w - 400) ? -165 : 165;
+            const shiftY = isHighStar ? 180 : 120;
+
             return {
                 autoPan: true,
                 autoPanPaddingTopLeft: L.point(20, 80),
                 autoPanPaddingBottomRight: L.point(20, 20),
                 className: isHighStar ? 'popup-down' : '',
-                offset: isHighStar ? L.point(0, 325) : L.point(0, -6)
+                offset: L.point(shiftX, shiftY)
             };
         }
 
@@ -510,7 +518,7 @@
                         this.setStyle(this.baseStyle);
                     });
                     
-                    marker.on('click', () => marker.bindPopup(createPopupContent(artist), getPopupOptions(y)).openPopup());
+                    marker.on('click', () => marker.bindPopup(createPopupContent(artist), getPopupOptions(y, x)).openPopup());
                     
                     allStarsForTwinkle.push(marker);
                     if (offset === 0) centerMarker = marker;
@@ -643,8 +651,9 @@
                         map.flyTo(L.latLng(artist.y, artist.x), getMinFitZoom() + 1.2, { duration: 1.2 });
 
                         setTimeout(() => {
-                            artist.marker.bindPopup(createPopupContent(artist), getPopupOptions(artist.y)).openPopup();
+                            artist.marker.bindPopup(createPopupContent(artist), getPopupOptions(artist.y, artist.x)).openPopup();
                         }, 1250);
+
                     });
                     searchResults.appendChild(div);
                 });
