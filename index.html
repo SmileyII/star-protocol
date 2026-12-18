@@ -264,7 +264,7 @@
             L.imageOverlay('panorama_bg.jpg', bounds).addTo(map);
         });
 
-        const maxBounds = L.latLngBounds(L.latLng(0, -w * 3), L.latLng(h + 350, w * 4));
+        const maxBounds = L.latLngBounds(L.latLng(0, -w * 3), L.latLng(h, w * 4));
         map.setMaxBounds(maxBounds);
         map.setView(L.latLng(h / 2, w / 2), startZoom);
 
@@ -325,11 +325,17 @@
                    '</div>';
         }
 
-        const popupOptions = {
-            autoPan: true,
-            autoPanPaddingTopLeft: L.point(20, 85),
-            autoPanPaddingBottomRight: L.point(20, 20)
-        };
+        function getPopupOptions(yCoord) {
+            const isHighStar = yCoord > h * 0.62;
+            return {
+                autoPan: true,
+                autoPanPaddingTopLeft: L.point(20, 80),
+                autoPanPaddingBottomRight: L.point(20, 20),
+                className: isHighStar ? 'popup-down' : '',
+                // Для перевёрнутой карточки сдвигаем точку привязки вниз на высоту самой карточки (~310px)
+                offset: isHighStar ? L.point(0, 325) : L.point(0, -6)
+            };
+        }
 
         // Новая холодная космическая палитра (белый, голубой, фиолетовый, индиго)
         const starPalette = [
@@ -352,7 +358,7 @@
             if (typeof artistsData === 'undefined') return;
 
             const placedCoords = [];
-            const minDistance = 42; // Минимальное расстояние между центрами звёзд в пикселях (защита от слипания!)
+            const minDistance = 32;
             const padding = 45;
 
             artistsData.forEach((artist, index) => {
@@ -381,8 +387,7 @@
                         const b = brightnessData[idx + 2];
                         const brightness = (r + g + b) / 3;
 
-                        // Если пиксель слишком яркий (> 42 из 255) — это туманность или луч, пропускаем
-                        if (brightness > 42) {
+                        if (brightness > 26) {
                             isNebula = true;
                         }
                     }
@@ -450,7 +455,7 @@
                         this.setStyle(this.baseStyle);
                     });
                     
-                    marker.on('click', () => marker.bindPopup(createPopupContent(artist), popupOptions).openPopup());
+                    marker.on('click', () => marker.bindPopup(createPopupContent(artist), getPopupOptions(y)).openPopup());
                     
                     allStarsForTwinkle.push(marker);
                     if (offset === 0) centerMarker = marker;
@@ -555,7 +560,7 @@
 
                         map.flyTo(L.latLng(artist.y, artist.x), getMinFitZoom() + 1.2, { duration: 1.2 });
                         setTimeout(() => {
-                            artist.marker.bindPopup(createPopupContent(artist), popupOptions).openPopup();
+                            artist.marker.bindPopup(createPopupContent(artist), getPopupOptions(artist.y)).openPopup();
                         }, 1250);
                     });
                     searchResults.appendChild(div);
@@ -587,6 +592,19 @@
 
             map.invalidateSize();
         });
+        
+        .popup-down {
+            margin-bottom: 0 !important;
+        }
+        .popup-down .leaflet-popup-content-wrapper {
+            margin-top: 12px;
+        }
+        .popup-down .leaflet-popup-tip-container {
+            top: 0;
+            bottom: auto;
+            transform: rotate(180deg);
+        }
+        
     </script>
 </body>
 </html>
