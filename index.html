@@ -212,22 +212,47 @@
 
         .highlight-cross-star {
             pointer-events: none;
-            display: flex;
-            align-items: center;
-            justify-content: center;
             z-index: 2000 !important;
-            animation: crossStarPulse 1.8s infinite ease-in-out;
+        }
+
+        .cross-star-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            animation: crossStarPulse 1.6s infinite ease-in-out;
+        }
+
+        .cross-star-inner::before,
+        .cross-star-inner::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: radial-gradient(circle, #ffffff 30%, #c084fc 75%, transparent 100%);
+            border-radius: 50%;
+            box-shadow: 0 0 12px 2px rgba(255, 255, 255, 0.9), 0 0 22px 5px rgba(192, 132, 252, 0.8);
+        }
+
+        /* Вертикальный луч */
+        .cross-star-inner::before {
+            width: 3px;
+            height: 42px;
+        }
+
+        /* Горизонтальный луч */
+        .cross-star-inner::after {
+            width: 42px;
+            height: 3px;
         }
 
         @keyframes crossStarPulse {
             0%, 100% {
-                transform: scale(0.95) rotate(0deg);
-                filter: drop-shadow(0 0 6px #ffffff) drop-shadow(0 0 14px #c084fc);
-                opacity: 0.9;
+                transform: scale(0.9);
+                opacity: 0.85;
             }
             50% {
-                transform: scale(1.25) rotate(6deg);
-                filter: drop-shadow(0 0 10px #ffffff) drop-shadow(0 0 22px #38bdf8);
+                transform: scale(1.25);
                 opacity: 1;
             }
         }
@@ -557,13 +582,22 @@
 
         const crossStarIcon = L.divIcon({
             className: 'highlight-cross-star',
-            iconSize: L.point(38, 38),
-            iconAnchor: L.point(19, 19),
-            html: '<svg width="38" height="38" viewBox="0 0 38 38" fill="none" xmlns="http://w3.org">' +
-                  '<path d="M19 0C19.5 13 25 18.5 38 19C25 19.5 19.5 25 19 38C18.5 25 13 19.5 0 19C13 18.5 18.5 13 19 0Z" fill="#ffffff"/>' +
-                  '</svg>'
+            iconSize: L.point(42, 42),
+            iconAnchor: L.point(21, 21),
+            html: '<div class="cross-star-inner"></div>'
         });
         let activeHighlightStar = null;
+
+        function showHighlightStar(y, x) {
+            if (activeHighlightStar) {
+                map.removeLayer(activeHighlightStar);
+            }
+            activeHighlightStar = L.marker(L.latLng(y, x), {
+                icon: crossStarIcon,
+                interactive: false,
+                zIndexOffset: 2000
+            }).addTo(map);
+        }
 
         map.on('popupclose', () => {
             if (activeHighlightStar) {
@@ -589,16 +623,13 @@
                     const div = document.createElement('div');
                     div.className = 'search-item';
                     div.textContent = artist.name;
+
+                    // При наведении на имя в списке сразу подсвечиваем звезду крестиком
+                    div.addEventListener('mouseenter', () => {
+                        showHighlightStar(artist.y, artist.x);
+                    });
+
                     div.addEventListener('click', () => {
-                        if (activeHighlightStar) {
-                            map.removeLayer(activeHighlightStar);
-                        }
-                        activeHighlightStar = L.marker(L.latLng(artist.y, artist.x), {
-                            icon: crossStarIcon,
-                            interactive: false,
-                            zIndexOffset: 1000
-                        }).addTo(map);
-                        
                         searchResults.style.display = 'none';
                         searchInput.value = artist.name;
 
@@ -608,7 +639,9 @@
                             map.setView(L.latLng(center.lat, newLng), map.getZoom(), { animate: false });
                         }
 
+                        showHighlightStar(artist.y, artist.x);
                         map.flyTo(L.latLng(artist.y, artist.x), getMinFitZoom() + 1.2, { duration: 1.2 });
+
                         setTimeout(() => {
                             artist.marker.bindPopup(createPopupContent(artist), getPopupOptions(artist.y)).openPopup();
                         }, 1250);
