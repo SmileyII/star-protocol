@@ -237,6 +237,8 @@
 
     <div id="map"></div>
 
+    <canvas id="fx-canvas" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 450;"></canvas>
+
     <script src="leaflet.js"></script>
     <script src="artists.js"></script>
 
@@ -591,6 +593,131 @@
 
             map.invalidateSize();
         });
+
+        let isAutoDrifting = true;
+        let isPopupOpen = false;
+
+        // Останавливаем авто-прокрутку, если человек трогает карту, открыл карточку или ищет автора
+        map.on('mousedown touchstart', () => { isAutoDrifting = false; });
+        map.on('popupopen', () => { isPopupOpen = true; isAutoDrifting = false; });
+        map.on('popupclose', () => { isPopupOpen = false; });
+        searchInput.addEventListener('focus', () => { isAutoDrifting = false; });
+
+        // Возвращаем плавный дрейф через 6 секунд бездействия (если карточка закрыта)
+        let idleTimer = null;
+        function resetIdleTimer() {
+            clearTimeout(idleTimer);
+            idleTimer = setTimeout(() => {
+                if (!isPopupOpen && document.activeElement !== searchInput) {
+                    isAutoDrifting = true;
+                }
+            }, 6000);
+        }
+        map.on('mouseup touchend wheel', resetIdleTimer);
+
+        // Настройка 2D-холста для метеоров и космической пыли
+        const fxCanvas = document.getElementById('fx-canvas');
+        const fxCtx = fxCanvas.getContext('2d');
+
+        function resizeFxCanvas() {
+            fxCanvas.width = window.innerWidth;
+            fxCanvas.height = window.innerHeight;
+        }
+        resizeFxCanvas();
+        window.addEventListener('resize', resizeFxCanvas);
+
+        // Создаём 25 лёгких пылинок, парящих в космосе
+        const dustParticles = Array.from({ length: 25 }, () => ({
+            x: Math.random() * window.innerWidth,
+            y: Math.random() * window.innerHeight,
+            r: 0.6 + Math.random() * 1.4,
+            vx: -0.15 - Math.random() * 0.25,
+            vy: (Math.random() - 0.5) * 0.12,
+            alpha: 0.15 + Math.random() * 0.35
+        }));
+
+        const meteors = [];
+
+        function spawnMeteor() {
+            meteors.push({
+                x: Math.random() * fxCanvas.width * 1.2,
+                y: Math.random() * fxCanvas.height * 0.45,
+                vx: -7 - Math.random() * 6,
+                vy: 3 + Math.random() * 3,
+                len: 70 + Math.random() * 60,
+                life: 1.0
+            });
+        }
+
+        // Запускаем падающую звезду раз в 4–7 секунд
+        setInterval(() => {
+            if (!document.hidden && Math.random() > 0.3) {
+                spawnMeteor();
+            }
+        }, 4200);
+
+        // Единый плавный цикл анимации (60 FPS)
+        function animateAtmosphere() {
+            requestAnimationFrame(animateAtmosphere);
+            if (document.hidden) return;
+
+            // 1. Медленный авто-дрейф неба вправо
+            if (isAutoDrifting && !isDraggingMap) {
+                map.panBy([0.35, 0], { animate: false });
+                const center = map.getCenter();
+                if (center.lng > w * 2) {
+                    let newLng = ((center.lng % w) + w) % w;
+                    map.setView(L.latLng(center.lat, newLng), map.getZoom(), { animate: false });
+                }
+            }
+
+            // 2. Очищаем слой спецэффектов
+            fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
+
+            // 3. Рисуем парящую космическую пыль
+            dustParticles.forEach(p => {
+                p.x += p.vx;
+                p.y += p.vy;
+                if (p.x < 0) p.x = fxCanvas.width;
+                if (p.y < 0) p.y = fxCanvas.height;
+                if (p.y > fxCanvas.height) p.y = 0;
+
+                fxCtx.beginPath();
+                fxCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+                fxCtx.fillStyle = 'rgba(216, 180, 254, ' + p.alpha + ')';
+                fxCtx.fill();
+            });
+
+            // 4. Рисуем падающие звёзды
+            for (let i = meteors.length - 1; i >= 0; i--) {
+                const m = meteors[i];
+                m.x += m.vx;
+                m.y += m.vy;
+                m.life -= 0.022;
+
+                if (m.life <= 0) {
+                    meteors.splice(i, 1);
+                    continue;
+                }
+
+                const tailX = m.x - m.vx * (m.len / 10);
+                const tailY = m.y - m.vy * (m.len / 10);
+
+                const grad = fxCtx.createLinearGradient(m.x, m.y, tailX, tailY);
+                grad.addColorStop(0, 'rgba(255, 255, 255, ' + m.life + ')');
+                grad.addColorStop(0.4, 'rgba(186, 230, 253, ' + (m.life * 0.5) + ')');
+                grad.addColorStop(1, 'rgba(168, 85, 247, 0)');
+
+                fxCtx.beginPath();
+                fxCtx.moveTo(m.x, m.y);
+                fxCtx.lineTo(tailX, tailY);
+                fxCtx.strokeStyle = grad;
+                fxCtx.lineWidth = 1.8;
+                fxCtx.stroke();
+            }
+        }
+        animateAtmosphere();
+        
     </script>
 </body>
 </html>
