@@ -215,6 +215,7 @@
             display: flex;
             align-items: center;
             justify-content: center;
+            z-index: 2000 !important;
             animation: crossStarPulse 1.8s infinite ease-in-out;
         }
 
@@ -389,37 +390,10 @@
                 function placeStarsOnSky(brightnessData, imgW, imgH) {
             if (typeof artistsData === 'undefined') return;
 
-            // 1. Маскируем вертикальные швы между полотнами декоративными звёздами
-            const seamOffsets = [-2, -1, 0, 1, 2, 3];
-            for (let s = 0; s < 55; s++) {
-                // Разбрасываем звёзды в узкой полосе ±28px прямо поверх стыка
-                const seamXOffset = (getPseudoRandom(s * 19 + 3) - 0.5) * 56;
-                const seamY = 20 + getPseudoRandom(s * 43 + 11) * (h - 40);
-                const colorSet = starPalette[s % starPalette.length];
-                const r = 1.3 + getPseudoRandom(s * 7) * 1.4;
-
-                const seamStyle = {
-                    radius: r,
-                    fillColor: colorSet.fill,
-                    fillOpacity: 0.85,
-                    color: colorSet.glow,
-                    weight: 3,
-                    opacity: 0.3,
-                    interactive: false // Декоративные звёзды не перехватывают клики
-                };
-
-                seamOffsets.forEach(offset => {
-                    const star = L.circleMarker(L.latLng(seamY, offset * w + seamXOffset), seamStyle).addTo(map);
-                    star.isHovered = false;
-                    star.twinklePhase = getPseudoRandom(s + offset) * Math.PI * 2;
-                    allStarsForTwinkle.push(star);
-                });
-            }
-
             const placedCoords = [];
             const minDistance = 32;
             const paddingY = 45;
-            const paddingX = 4;
+            const paddingX = 2;
 
             artistsData.forEach((artist, index) => {
                 let x = 0;
@@ -583,15 +557,14 @@
 
         const crossStarIcon = L.divIcon({
             className: 'highlight-cross-star',
-            iconSize: L.point(34, 34),
-            iconAnchor: L.point(17, 17),
-            html: '<svg width="34" height="34" viewBox="0 0 34 34" fill="none" xmlns="http://w3.org">' +
-                  '<path d="M17 0C17.4 11.5 22.5 16.6 34 17C22.5 17.4 17.4 22.5 17 34C16.6 22.5 11.5 17.4 0 17C11.5 16.6 16.6 11.5 17 0Z" fill="white"/>' +
+            iconSize: L.point(38, 38),
+            iconAnchor: L.point(19, 19),
+            html: '<svg width="38" height="38" viewBox="0 0 38 38" fill="none" xmlns="http://w3.org">' +
+                  '<path d="M19 0C19.5 13 25 18.5 38 19C25 19.5 19.5 25 19 38C18.5 25 13 19.5 0 19C13 18.5 18.5 13 19 0Z" fill="#ffffff"/>' +
                   '</svg>'
         });
         let activeHighlightStar = null;
 
-        // Убираем крестик, если пользователь закрыл карточку или кликнул по пустому небу
         map.on('popupclose', () => {
             if (activeHighlightStar) {
                 map.removeLayer(activeHighlightStar);
