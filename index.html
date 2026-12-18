@@ -209,6 +209,27 @@
             }
             .art-card { width: 200px; }
         }
+
+        .highlight-cross-star {
+            pointer-events: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            animation: crossStarPulse 1.8s infinite ease-in-out;
+        }
+
+        @keyframes crossStarPulse {
+            0%, 100% {
+                transform: scale(0.95) rotate(0deg);
+                filter: drop-shadow(0 0 6px #ffffff) drop-shadow(0 0 14px #c084fc);
+                opacity: 0.9;
+            }
+            50% {
+                transform: scale(1.25) rotate(6deg);
+                filter: drop-shadow(0 0 10px #ffffff) drop-shadow(0 0 22px #38bdf8);
+                opacity: 1;
+            }
+        }
     </style>
 </head>
 <body>
@@ -365,12 +386,40 @@
             return str.toLowerCase().replace(/[|｜¦/\\_\-\.\[\]\(\)\{\}•·★☆✦✧]/g, ' ').replace(/\s+/g, ' ').trim();
         }
 
-        function placeStarsOnSky(brightnessData, imgW, imgH) {
+                function placeStarsOnSky(brightnessData, imgW, imgH) {
             if (typeof artistsData === 'undefined') return;
+
+            // 1. Маскируем вертикальные швы между полотнами декоративными звёздами
+            const seamOffsets = [-2, -1, 0, 1, 2, 3];
+            for (let s = 0; s < 55; s++) {
+                // Разбрасываем звёзды в узкой полосе ±28px прямо поверх стыка
+                const seamXOffset = (getPseudoRandom(s * 19 + 3) - 0.5) * 56;
+                const seamY = 20 + getPseudoRandom(s * 43 + 11) * (h - 40);
+                const colorSet = starPalette[s % starPalette.length];
+                const r = 1.3 + getPseudoRandom(s * 7) * 1.4;
+
+                const seamStyle = {
+                    radius: r,
+                    fillColor: colorSet.fill,
+                    fillOpacity: 0.85,
+                    color: colorSet.glow,
+                    weight: 3,
+                    opacity: 0.3,
+                    interactive: false // Декоративные звёзды не перехватывают клики
+                };
+
+                seamOffsets.forEach(offset => {
+                    const star = L.circleMarker(L.latLng(seamY, offset * w + seamXOffset), seamStyle).addTo(map);
+                    star.isHovered = false;
+                    star.twinklePhase = getPseudoRandom(s + offset) * Math.PI * 2;
+                    allStarsForTwinkle.push(star);
+                });
+            }
 
             const placedCoords = [];
             const minDistance = 32;
-            const padding = 45;
+            const paddingY = 45;
+            const paddingX = 4;
 
             artistsData.forEach((artist, index) => {
                 let x = 0;
@@ -382,8 +431,8 @@
                     const seed1 = index * 137 + attempt * 31 + 1;
                     const seed2 = index * 251 + attempt * 73 + 7;
 
-                    y = padding + getPseudoRandom(seed1) * (h - padding * 2);
-                    x = padding + getPseudoRandom(seed2) * (w - padding * 2);
+                    y = paddingY + getPseudoRandom(seed1) * (h - paddingY * 2);
+                    x = paddingX + getPseudoRandom(seed2) * (w - paddingX * 2);
 
                     let isNebula = false;
                     if (brightnessData) {
@@ -532,6 +581,24 @@
         const searchInput = document.getElementById('search-input');
         const searchResults = document.getElementById('search-results');
 
+        const crossStarIcon = L.divIcon({
+            className: 'highlight-cross-star',
+            iconSize: L.point(34, 34),
+            iconAnchor: L.point(17, 17),
+            html: '<svg width="34" height="34" viewBox="0 0 34 34" fill="none" xmlns="http://w3.org">' +
+                  '<path d="M17 0C17.4 11.5 22.5 16.6 34 17C22.5 17.4 17.4 22.5 17 34C16.6 22.5 11.5 17.4 0 17C11.5 16.6 16.6 11.5 17 0Z" fill="white"/>' +
+                  '</svg>'
+        });
+        let activeHighlightStar = null;
+
+        // Убираем крестик, если пользователь закрыл карточку или кликнул по пустому небу
+        map.on('popupclose', () => {
+            if (activeHighlightStar) {
+                map.removeLayer(activeHighlightStar);
+                activeHighlightStar = null;
+            }
+        });
+
         searchInput.addEventListener('input', function() {
             const rawQuery = this.value;
             const cleanQuery = normalizeForSearch(rawQuery);
@@ -550,6 +617,15 @@
                     div.className = 'search-item';
                     div.textContent = artist.name;
                     div.addEventListener('click', () => {
+                        if (activeHighlightStar) {
+                            map.removeLayer(activeHighlightStar);
+                        }
+                        activeHighlightStar = L.marker(L.latLng(artist.y, artist.x), {
+                            icon: crossStarIcon,
+                            interactive: false,
+                            zIndexOffset: 1000
+                        }).addTo(map);
+                        
                         searchResults.style.display = 'none';
                         searchInput.value = artist.name;
 
