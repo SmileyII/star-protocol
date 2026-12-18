@@ -264,8 +264,6 @@
             L.imageOverlay('panorama_bg.jpg', bounds).addTo(map);
         });
 
-        // Добавляем небольшой запас сверху (+350), чтобы при клике на самые верхние звёзды
-        // карта могла плавно опуститься и полностью показать карточку художника!
         const maxBounds = L.latLngBounds(L.latLng(0, -w * 3), L.latLng(h + 350, w * 4));
         map.setMaxBounds(maxBounds);
         map.setView(L.latLng(h / 2, w / 2), startZoom);
@@ -284,45 +282,63 @@
         }
 
         const searchableArtists = [];
+        const allStarsForTwinkle = []; // Список звёзд для плавного мерцания
 
-        // Умная функция подбора папки (arts -> arts2 -> arts3), если файл переложен
+        // Правильное кодирование пути (защищает символы #, ?, пробелы и кириллицу)
+        function buildSafeUrl(folder, fileName) {
+            return folder + '/' + encodeURIComponent(fileName);
+        }
+
+        // Умный перебор папок (arts -> arts2 -> arts3) и расширений (.webp -> .jpg -> .png)
         window.tryNextFolder = function(imgElement, originalPath) {
-            const fileName = originalPath.split('/').pop();
+            const rawName = originalPath.split('/').pop();
+            const baseName = rawName.replace(/\.[^/.]+$/, ""); // Имя без расширения
             const step = parseInt(imgElement.getAttribute('data-step') || '1', 10);
-            
-            if (step === 1) {
-                imgElement.setAttribute('data-step', '2');
-                imgElement.src = encodeURI('arts2/' + fileName);
-            } else if (step === 2) {
-                imgElement.setAttribute('data-step', '3');
-                imgElement.src = encodeURI('arts3/' + fileName);
+
+            const candidates = [
+                buildSafeUrl('arts2', rawName),
+                buildSafeUrl('arts3', rawName),
+                buildSafeUrl('arts', baseName + '.jpg'),
+                buildSafeUrl('arts2', baseName + '.jpg'),
+                buildSafeUrl('arts3', baseName + '.jpg'),
+                buildSafeUrl('arts', baseName + '.png'),
+                buildSafeUrl('arts2', baseName + '.png'),
+                buildSafeUrl('arts3', baseName + '.png')
+            ];
+
+            if (step <= candidates.length) {
+                imgElement.setAttribute('data-step', (step + 1).toString());
+                imgElement.src = candidates[step - 1];
             } else {
-                imgElement.onerror = null; // Останавливаем поиск, если файла нет ни в одной из 3 папок
+                imgElement.onerror = null;
+                console.warn('Не удалось найти файл ни в одной папке:', rawName);
             }
         };
 
         function createPopupContent(artist) {
-            const safePath = encodeURI(artist.art);
+            const parts = artist.art.split('/');
+            const folder = parts.length > 1 ? parts[0] : 'arts';
+            const fileName = parts.pop();
+            const initialUrl = buildSafeUrl(folder, fileName);
+
             return '<div class="art-card">' +
                    '<h3>' + artist.name + '</h3>' +
-                   '<img src="' + safePath + '" data-step="1" onerror="tryNextFolder(this, \'' + artist.art.replace(/'/g, "\\'") + '\')" alt="Арт">' +
+                   '<img src="' + initialUrl + '" data-step="1" onerror="tryNextFolder(this, \'' + artist.art.replace(/'/g, "\\'") + '\')" alt="Арт">' +
                    '<a href="' + artist.link + '" target="_blank">Перейти в канал</a>' +
                    '</div>';
         }
 
-        // Настройки поп-апа: карта сама мягко сдвинется вниз/вбок, чтобы карточка не уходила за экран и не наезжала на поиск
         const popupOptions = {
             autoPan: true,
             autoPanPaddingTopLeft: L.point(20, 85),
             autoPanPaddingBottomRight: L.point(20, 20)
         };
 
-        // Палитра оттенков звёзд под стиль ночного неба художницы
         const starPalette = [
-            { fill: '#ffffff', glow: '#a5d8ff' }, // Ярко-белая с голубым ореолом
-            { fill: '#ffe875', glow: '#fbbf24' }, // Тёплая золотистая
-            { fill: '#e0e7ff', glow: '#818cf8' }, // Нежно-сиреневая
-            { fill: '#bae6fd', glow: '#38bdf8' }  // Голубая
+            { fill: '#ffffff', glow: '#a5d8ff' },
+            { fill: '#ffe875', glow: '#fbbf24' },
+            { fill: '#e0e7ff', glow: '#818cf8' },
+            { fill: '#bae6fd', glow: '#38bdf8' }
         ];
 
         const isMobile = window.innerWidth <= 768;
@@ -333,7 +349,6 @@
                 const y = padding + getPseudoRandom(index + 1) * (h - padding * 2);
                 const baseX = padding + getPseudoRandom((index + 1) * 77) * (w - padding * 2);
 
-                // Подбираем индивидуальный оттенок и размер для каждой звезды
                 const colorSet = starPalette[index % starPalette.length];
                 const baseRadius = (isMobile ? 2.8 : 2.0) + getPseudoRandom(index * 13) * 1.6;
 
@@ -342,7 +357,7 @@
                     fillColor: colorSet.fill,
                     fillOpacity: 0.9,
                     color: colorSet.glow,
-                    weight: 4,        // Мягкое внешнее свечение вокруг звезды
+                    weight: 4,
                     opacity: 0.35
                 };
 
@@ -350,22 +365,29 @@
 
                 [-1, 0, 1].forEach(offset => {
                     const marker = L.circleMarker(L.latLng(y, baseX + offset * w), currentStarStyle).addTo(map);
+                    marker.isHovered = false;
+                    marker.baseStyle = currentStarStyle;
+                    marker.twinklePhase = getPseudoRandom(index + offset) * Math.PI * 2;
                     
                     marker.on('mouseover', function() {
+                        this.isHovered = true;
                         this.setStyle({ 
                             fillColor: '#ffe875', 
                             color: '#ffe875',
                             fillOpacity: 1, 
-                            opacity: 0.6,
+                            opacity: 0.65,
                             weight: 6,
                             radius: baseRadius + 2 
                         });
                     });
                     marker.on('mouseout', function() {
-                        this.setStyle(currentStarStyle);
+                        this.isHovered = false;
+                        this.setStyle(this.baseStyle);
                     });
                     
                     marker.on('click', () => marker.bindPopup(createPopupContent(artist), popupOptions).openPopup());
+                    
+                    allStarsForTwinkle.push(marker);
                     if (offset === 0) centerMarker = marker;
                 });
 
@@ -379,6 +401,35 @@
                 });
             });
         }
+
+        // Оптимизированное плавное мерцание звёзд (обновляет небольшую группу за раз без лагов)
+        let twinkleCursor = 0;
+        let isDraggingMap = false;
+        map.on('movestart', () => { isDraggingMap = true; });
+        map.on('moveend', () => { isDraggingMap = false; });
+
+        setInterval(() => {
+            if (isDraggingMap || document.hidden || allStarsForTwinkle.length === 0) return;
+
+            const time = Date.now() * 0.003;
+            const batchSize = 80; // Мерцает по 80 звёзд за такт — плавно и без нагрузки на CPU
+
+            for (let i = 0; i < batchSize; i++) {
+                const star = allStarsForTwinkle[twinkleCursor];
+                twinkleCursor = (twinkleCursor + 1) % allStarsForTwinkle.length;
+
+                if (!star || star.isHovered) continue;
+
+                const wave = Math.sin(time + star.twinklePhase); // от -1 до 1
+                const newFillOpacity = 0.6 + wave * 0.35;        // от 0.25 до 0.95
+                const newGlowOpacity = 0.2 + wave * 0.2;         // от 0.0 до 0.4
+
+                star.setStyle({
+                    fillOpacity: newFillOpacity,
+                    opacity: Math.max(0.05, newGlowOpacity)
+                });
+            }
+        }, 90);
 
         // Поиск по нику
         const searchInput = document.getElementById('search-input');
@@ -412,7 +463,8 @@
                     });
                     searchResults.appendChild(div);
                 });
-                searchResults.style.display = 'block';
+
+            searchResults.style.display = 'block';
             } else {
                 const div = document.createElement('div');
                 div.className = 'search-item';
