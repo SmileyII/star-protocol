@@ -100,7 +100,7 @@
         }
 
         #search-input::placeholder { color: rgba(255, 255, 255, 0.5); }
-        #search-input:focus { border-color: #ffe875; }
+        #search-input:focus { border-color: #c084fc; }
 
         #search-results {
             margin-top: 6px;
@@ -122,7 +122,7 @@
             border-bottom: 1px solid rgba(255, 255, 255, 0.08);
         }
         .search-item:last-child { border-bottom: none; }
-        .search-item:hover { background: rgba(255, 232, 117, 0.2); color: #ffe875; }
+        .search-item:hover { background: rgba(192, 132, 252, 0.2); color: #e9d5ff; }
 
         /* Карточка художника */
         .leaflet-popup-content-wrapper {
@@ -135,7 +135,7 @@
         .leaflet-popup-tip { background: rgba(12, 15, 30, 0.95); }
 
         .art-card { text-align: center; width: 230px; padding: 4px 0; }
-        .art-card h3 { margin: 0 0 10px 0; font-size: 16px; color: #ffe875; }
+        .art-card h3 { margin: 0 0 10px 0; font-size: 16px; color: #e9d5ff; }
         .art-card img {
             width: 100%;
             max-height: 230px;
@@ -156,6 +156,19 @@
         }
         .art-card a:hover { background: #2563eb; }
 
+        /* Перевёрнутая карточка (открывается ВНИЗ для верхних звёзд) */
+        .popup-down {
+            margin-bottom: 0 !important;
+        }
+        .popup-down .leaflet-popup-content-wrapper {
+            margin-top: 12px;
+        }
+        .popup-down .leaflet-popup-tip-container {
+            top: 0;
+            bottom: auto;
+            transform: rotate(180deg);
+        }
+
         /* Тёмный стиль кнопок Leaflet */
         .leaflet-control-zoom {
             border: 1px solid rgba(255, 255, 255, 0.25) !important;
@@ -171,20 +184,20 @@
         }
         .leaflet-control-zoom a:last-child { border-bottom: none !important; }
         .leaflet-control-zoom a:hover {
-            background-color: rgba(255, 232, 117, 0.2) !important;
-            color: #ffe875 !important;
+            background-color: rgba(192, 132, 252, 0.2) !important;
+            color: #e9d5ff !important;
         }
         .leaflet-control-attribution {
             background: rgba(12, 15, 30, 0.7) !important;
             color: rgba(255, 255, 255, 0.4) !important;
         }
-        .leaflet-control-attribution a { color: rgba(255, 232, 117, 0.6) !important; }
+        .leaflet-control-attribution a { color: rgba(192, 132, 252, 0.6) !important; }
         .leaflet-popup-close-button {
             color: rgba(255, 255, 255, 0.7) !important;
             font-size: 20px !important;
             padding: 6px 8px !important;
         }
-        .leaflet-popup-close-button:hover { color: #ffe875 !important; }
+        .leaflet-popup-close-button:hover { color: #e9d5ff !important; }
 
         @media (max-width: 768px) {
             #search-container {
@@ -332,28 +345,24 @@
                 autoPanPaddingTopLeft: L.point(20, 80),
                 autoPanPaddingBottomRight: L.point(20, 20),
                 className: isHighStar ? 'popup-down' : '',
-                // Для перевёрнутой карточки сдвигаем точку привязки вниз на высоту самой карточки (~310px)
                 offset: isHighStar ? L.point(0, 325) : L.point(0, -6)
             };
         }
 
-        // Новая холодная космическая палитра (белый, голубой, фиолетовый, индиго)
         const starPalette = [
-            { fill: '#ffffff', glow: '#bae6fd' }, // Ярко-белая с ледяным ореолом
-            { fill: '#e0e7ff', glow: '#a855f7' }, // Белая с фиолетовым сиянием
-            { fill: '#bae6fd', glow: '#38bdf8' }, // Нежно-голубая
-            { fill: '#d8b4fe', glow: '#9333ea' }  // Сиренево-фиолетовая
+            { fill: '#ffffff', glow: '#bae6fd' },
+            { fill: '#e0e7ff', glow: '#a855f7' },
+            { fill: '#bae6fd', glow: '#38bdf8' },
+            { fill: '#d8b4fe', glow: '#9333ea' }
         ];
 
         const isMobile = window.innerWidth <= 768;
 
-        // Очистка строки от декоративных палочек и символов для умного поиска
         function normalizeForSearch(str) {
             if (!str) return '';
             return str.toLowerCase().replace(/[|｜¦/\\_\-\.\[\]\(\)\{\}•·★☆✦✧]/g, ' ').replace(/\s+/g, ' ').trim();
         }
 
-        // Функция расстановки звёзд с учётом туманностей и минимальной дистанции друг от друга
         function placeStarsOnSky(brightnessData, imgW, imgH) {
             if (typeof artistsData === 'undefined') return;
 
@@ -367,7 +376,6 @@
                 let attempt = 0;
                 let accepted = false;
 
-                // Пробуем до 80 раз найти место подальше от других звёзд и не на яркой туманности
                 while (attempt < 80 && !accepted) {
                     const seed1 = index * 137 + attempt * 31 + 1;
                     const seed2 = index * 251 + attempt * 73 + 7;
@@ -375,11 +383,9 @@
                     y = padding + getPseudoRandom(seed1) * (h - padding * 2);
                     x = padding + getPseudoRandom(seed2) * (w - padding * 2);
 
-                    // 1. Проверяем яркость фона (избегаем туманностей)
                     let isNebula = false;
                     if (brightnessData) {
                         const px = Math.floor((x / w) * imgW);
-                        // В Leaflet Y=0 снизу, на картинке Y=0 сверху — переворачиваем координату
                         const py = Math.floor(((h - y) / h) * imgH);
                         const idx = (py * imgW + px) * 4;
                         const r = brightnessData[idx];
@@ -397,7 +403,6 @@
                         continue;
                     }
 
-                    // 2. Проверяем, нет ли рядом другой звезды (уменьшаем требование к дистанции, если попыток уже много)
                     const currentMinDist = attempt > 50 ? minDistance * 0.65 : minDistance;
                     let tooClose = false;
 
@@ -461,7 +466,6 @@
                     if (offset === 0) centerMarker = marker;
                 });
 
-                // Формируем единую поисковую строку из Ника + Имени файла + Ссылки
                 const fileNameClean = artist.art.split('/').pop().replace(/\.[^/.]+$/, "");
                 const searchBlob = normalizeForSearch(artist.name + ' ' + fileNameClean + ' ' + artist.link);
 
@@ -477,12 +481,10 @@
             });
         }
 
-        // Загружаем фоновую картинку в невидимый Canvas для анализа туманностей перед стартом звёзд
         const bgAnalyzerImg = new Image();
         bgAnalyzerImg.src = 'panorama_bg.jpg';
         bgAnalyzerImg.onload = function() {
             try {
-                // Сжимаем для быстрого анализа (1000 x 135 пикселей анализируются за 1 миллисекунду)
                 const sampleW = 1000;
                 const sampleH = 135;
                 const offCanvas = document.createElement('canvas');
@@ -500,7 +502,6 @@
             placeStarsOnSky(null, 0, 0);
         };
 
-        // Плавное мерцание звёзд
         let twinkleCursor = 0;
         let isDraggingMap = false;
         map.on('movestart', () => { isDraggingMap = true; });
@@ -526,7 +527,6 @@
             }
         }, 90);
 
-        // Умный поиск по нику, названию файла и ссылке
         const searchInput = document.getElementById('search-input');
         const searchResults = document.getElementById('search-results');
 
@@ -537,7 +537,6 @@
 
             if (!rawQuery.trim()) { searchResults.style.display = 'none'; return; }
 
-            // Ищем и по очищенной строке (без палочек |), и по точному совпадению
             const matches = searchableArtists.filter(a => {
                 if (cleanQuery && a.searchBlob.includes(cleanQuery)) return true;
                 return a.name.toLowerCase().includes(rawQuery.trim().toLowerCase());
@@ -592,19 +591,6 @@
 
             map.invalidateSize();
         });
-        
-        .popup-down {
-            margin-bottom: 0 !important;
-        }
-        .popup-down .leaflet-popup-content-wrapper {
-            margin-top: 12px;
-        }
-        .popup-down .leaflet-popup-tip-container {
-            top: 0;
-            bottom: auto;
-            transform: rotate(180deg);
-        }
-        
     </script>
 </body>
 </html>
