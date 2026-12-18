@@ -245,8 +245,6 @@
         }
 
         const startZoom = getMinFitZoom();
-
-        // Включаем аппаратный рендеринг Canvas с повышенным допуском клика (tolerance: 8) для удобного попадания
         const canvasRenderer = L.canvas({ padding: 0.5, tolerance: 8 });
 
         const map = L.map('map', {
@@ -266,7 +264,9 @@
             L.imageOverlay('panorama_bg.jpg', bounds).addTo(map);
         });
 
-        const maxBounds = L.latLngBounds(L.latLng(0, -w * 3), L.latLng(h, w * 4));
+        // Добавляем небольшой запас сверху (+350), чтобы при клике на самые верхние звёзды
+        // карта могла плавно опуститься и полностью показать карточку художника!
+        const maxBounds = L.latLngBounds(L.latLng(0, -w * 3), L.latLng(h + 350, w * 4));
         map.setMaxBounds(maxBounds);
         map.setView(L.latLng(h / 2, w / 2), startZoom);
 
@@ -285,46 +285,87 @@
 
         const searchableArtists = [];
 
+        // Умная функция подбора папки (arts -> arts2 -> arts3), если файл переложен
+        window.tryNextFolder = function(imgElement, originalPath) {
+            const fileName = originalPath.split('/').pop();
+            const step = parseInt(imgElement.getAttribute('data-step') || '1', 10);
+            
+            if (step === 1) {
+                imgElement.setAttribute('data-step', '2');
+                imgElement.src = encodeURI('arts2/' + fileName);
+            } else if (step === 2) {
+                imgElement.setAttribute('data-step', '3');
+                imgElement.src = encodeURI('arts3/' + fileName);
+            } else {
+                imgElement.onerror = null; // Останавливаем поиск, если файла нет ни в одной из 3 папок
+            }
+        };
+
         function createPopupContent(artist) {
+            const safePath = encodeURI(artist.art);
             return '<div class="art-card">' +
                    '<h3>' + artist.name + '</h3>' +
-                   '<img src="' + encodeURI(artist.art) + '" alt="Арт">' +
+                   '<img src="' + safePath + '" data-step="1" onerror="tryNextFolder(this, \'' + artist.art.replace(/'/g, "\\'") + '\')" alt="Арт">' +
                    '<a href="' + artist.link + '" target="_blank">Перейти в канал</a>' +
                    '</div>';
         }
 
-        // Настройки аккуратных, полупрозрачных звёзд на Canvas
-        const isMobile = window.innerWidth <= 768;
-        const starStyle = {
-            radius: isMobile ? 3.5 : 2.5, // Маленький размер звёзд
-            fillColor: '#ffffff',
-            fillOpacity: 0.65,            // Полупрозрачность, чтобы не перекрывать фон
-            color: '#a5d8ff',
-            weight: 1,
-            opacity: 0.35
+        // Настройки поп-апа: карта сама мягко сдвинется вниз/вбок, чтобы карточка не уходила за экран и не наезжала на поиск
+        const popupOptions = {
+            autoPan: true,
+            autoPanPaddingTopLeft: L.point(20, 85),
+            autoPanPaddingBottomRight: L.point(20, 20)
         };
+
+        // Палитра оттенков звёзд под стиль ночного неба художницы
+        const starPalette = [
+            { fill: '#ffffff', glow: '#a5d8ff' }, // Ярко-белая с голубым ореолом
+            { fill: '#ffe875', glow: '#fbbf24' }, // Тёплая золотистая
+            { fill: '#e0e7ff', glow: '#818cf8' }, // Нежно-сиреневая
+            { fill: '#bae6fd', glow: '#38bdf8' }  // Голубая
+        ];
+
+        const isMobile = window.innerWidth <= 768;
 
         if (typeof artistsData !== 'undefined') {
             artistsData.forEach((artist, index) => {
-                const padding = 50;
+                const padding = 45;
                 const y = padding + getPseudoRandom(index + 1) * (h - padding * 2);
                 const baseX = padding + getPseudoRandom((index + 1) * 77) * (w - padding * 2);
 
+                // Подбираем индивидуальный оттенок и размер для каждой звезды
+                const colorSet = starPalette[index % starPalette.length];
+                const baseRadius = (isMobile ? 2.8 : 2.0) + getPseudoRandom(index * 13) * 1.6;
+
+                const currentStarStyle = {
+                    radius: baseRadius,
+                    fillColor: colorSet.fill,
+                    fillOpacity: 0.9,
+                    color: colorSet.glow,
+                    weight: 4,        // Мягкое внешнее свечение вокруг звезды
+                    opacity: 0.35
+                };
+
                 let centerMarker = null;
 
-                // Рисуем 3 копии звёзд (-1, 0, 1) — этого достаточно для бесшовности и в 2 раза быстрее
                 [-1, 0, 1].forEach(offset => {
-                    const marker = L.circleMarker(L.latLng(y, baseX + offset * w), starStyle).addTo(map);
+                    const marker = L.circleMarker(L.latLng(y, baseX + offset * w), currentStarStyle).addTo(map);
                     
-                    // Подсветка при наведении
                     marker.on('mouseover', function() {
-                        this.setStyle({ fillColor: '#ffe875', fillOpacity: 1, radius: starStyle.radius + 2 });
+                        this.setStyle({ 
+                            fillColor: '#ffe875', 
+                            color: '#ffe875',
+                            fillOpacity: 1, 
+                            opacity: 0.6,
+                            weight: 6,
+                            radius: baseRadius + 2 
+                        });
                     });
                     marker.on('mouseout', function() {
-                        this.setStyle(starStyle);
+                        this.setStyle(currentStarStyle);
                     });
                     
-                    marker.on('click', () => marker.bindPopup(createPopupContent(artist)).openPopup());
+                    marker.on('click', () => marker.bindPopup(createPopupContent(artist), popupOptions).openPopup());
                     if (offset === 0) centerMarker = marker;
                 });
 
@@ -366,7 +407,7 @@
 
                         map.flyTo(L.latLng(artist.y, artist.x), getMinFitZoom() + 1.2, { duration: 1.2 });
                         setTimeout(() => {
-                            artist.marker.bindPopup(createPopupContent(artist)).openPopup();
+                            artist.marker.bindPopup(createPopupContent(artist), popupOptions).openPopup();
                         }, 1250);
                     });
                     searchResults.appendChild(div);
