@@ -491,6 +491,39 @@
 
             map.invalidateSize();
         });
+
+        window.checkBrokenArts = async function() {
+            console.log('Начинаю проверку всех ' + artistsData.length + ' художников...');
+            const broken = [];
+            const folders = ['arts', 'arts2', 'arts3'];
+
+            for (let i = 0; i < artistsData.length; i++) {
+                const artist = artistsData[i];
+                const rawName = artist.art.split('/').pop();
+                let found = false;
+
+                for (const folder of folders) {
+                    const url = folder + '/' + encodeURIComponent(rawName);
+                    try {
+                        const res = await fetch(url, { method: 'HEAD' });
+                        if (res.ok) {
+                            found = true;
+                            break;
+                        }
+                    } catch (e) {}
+                }
+
+                if (!found) {
+                    broken.push((i + 1) + '. ' + artist.name + ' -> ожидался файл: ' + rawName);
+                }
+            }
+
+            console.log('=== ПРОВЕРКА ЗАВЕРШЕНА ===');
+            console.log('Не найдено картинок: ' + broken.length);
+            if (broken.length > 0) {
+                console.log(broken.join('\n'));
+            }
+        };
     </script>
 </body>
 </html>
