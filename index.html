@@ -343,33 +343,6 @@
             filter: sepia(1) hue-rotate(315deg) saturate(4.5) brightness(0.75) contrast(1.2);
         }
 
-        /* Эффект: Северное сияние */
-        #aurora-overlay {
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 55%;
-            pointer-events: none;
-            z-index: 440;
-            opacity: 0;
-            transition: opacity 1.5s ease;
-            background: linear-gradient(180deg, 
-                rgba(16, 185, 129, 0.35) 0%, 
-                rgba(139, 92, 246, 0.25) 45%, 
-                transparent 100%);
-            filter: blur(25px);
-            animation: auroraWave 6s ease-in-out infinite alternate;
-        }
-        body.aurora-cosmos #aurora-overlay {
-            opacity: 1;
-        }
-
-        @keyframes auroraWave {
-            0% { transform: scaleX(1) translateY(-10px) skewX(-5deg); }
-            100% { transform: scaleX(1.15) translateY(15px) skewX(5deg); }
-        }
-
         /* Всплывающее название активированного события внизу экрана */
         #event-toast {
             position: fixed;
@@ -377,8 +350,8 @@
             left: 50%;
             transform: translateX(-50%) translateY(20px);
             background: rgba(12, 15, 30, 0.9);
-            border: 1px solid rgba(192, 132, 252, 0.5);
-            color: #e9d5ff;
+            border: 1px solid rgba(239, 68, 68, 0.5);
+            color: #fca5a5;
             padding: 10px 22px;
             border-radius: 24px;
             font-size: 14px;
@@ -423,8 +396,7 @@
     </div>
 
     <div id="map"></div>
-    
-    <div id="aurora-overlay"></div>
+
     <div id="event-toast"></div>
     
     <div id="blackhole-easter-egg" title="Нажмите, чтобы закрыть">
@@ -838,39 +810,26 @@
             blackHoleEl.classList.remove('active');
         });
 
-        let activeCosmosMode = 'normal'; // 'normal' | 'starfall' | 'blood' | 'aurora' | 'hyperdrive'
+        let isBloodMode = false;
         let cosmosModeTimer = null;
         const toastEl = document.getElementById('event-toast');
 
-        function activateCosmosEvent(mode, titleText, durationMs) {
+        function activateBloodCosmos() {
             clearTimeout(cosmosModeTimer);
             searchResults.style.display = 'none';
             searchInput.blur();
 
-            // Сбрасываем предыдущие эффекты
-            document.body.classList.remove('blood-cosmos', 'aurora-cosmos');
-            activeCosmosMode = mode;
+            isBloodMode = true;
+            document.body.classList.add('blood-cosmos');
 
-            if (mode === 'blood') document.body.classList.add('blood-cosmos');
-            if (mode === 'aurora') document.body.classList.add('aurora-cosmos');
-            if (mode === 'hyperdrive') isAutoDrifting = true;
-
-            // Показываем красивое уведомление внизу экрана
-            toastEl.textContent = titleText;
+            toastEl.textContent = '🩸 Кровавое затмение накрыло космос...';
             toastEl.classList.add('show');
 
-            // При звездопаде сразу запускаем первую волну метеоров
-            if (mode === 'starfall') {
-                for (let i = 0; i < 12; i++) {
-                    setTimeout(spawnMeteor, i * 150);
-                }
-            }
-
             cosmosModeTimer = setTimeout(() => {
-                document.body.classList.remove('blood-cosmos', 'aurora-cosmos');
+                document.body.classList.remove('blood-cosmos');
                 toastEl.classList.remove('show');
-                activeCosmosMode = 'normal';
-            }, durationMs);
+                isBloodMode = false;
+            }, 15000);
         }
 
         searchInput.addEventListener('input', function() {
@@ -879,25 +838,14 @@
             const cleanQuery = normalizeForSearch(rawQuery);
             searchResults.innerHTML = '';
 
-            // Проверка на все секретные коды
+            // Пасхалка с чёрной дырой
             if (code === 'neversilar') {
                 triggerBlackHole();
                 return;
             }
-            if (code === 'starfall' || code === 'stargloria') {
-                activateCosmosEvent('starfall', '🌠 Метеорный поток активирован!', 12000);
-                return;
-            }
-            if (code === 'bloodmoon' || code === 'bloodaria') {
-                activateCosmosEvent('blood', '🩸 Кровавое затмение накрыло космос...', 15000);
-                return;
-            }
-            if (code === 'aurora' || code === 'shinezorix') {
-                activateCosmosEvent('aurora', '🌌 Северное сияние озарило небо', 15000);
-                return;
-            }
-            if (code === 'hyperdrive' || code === 'hyperdelta') {
-                activateCosmosEvent('hyperdrive', '🚀 Гиперпространственный прыжок!', 6500);
+            // Секретный код для кровавого космоса
+            if (code === 'bloodaria') {
+                activateBloodCosmos();
                 return;
             }
 
@@ -1025,31 +973,18 @@
         }
 
         setInterval(() => {
-            if (document.hidden) return;
-            if (activeCosmosMode === 'starfall') {
-                spawnMeteor();
-                spawnMeteor();
-            } else if (Math.random() > 0.35) {
+            if (!document.hidden && Math.random() > 0.3) {
                 spawnMeteor();
             }
-        }, 350); // Базовая проверка раз в 350мс, но в обычном режиме срабатывает редко (см. ниже)
-
-        let lastNormalMeteorTime = 0;
+        }, 4200);
 
         function animateAtmosphere() {
             requestAnimationFrame(animateAtmosphere);
             if (document.hidden) return;
 
-            const now = Date.now();
-            if (activeCosmosMode !== 'starfall' && now - lastNormalMeteorTime > 4500) {
-                if (Math.random() > 0.3) spawnMeteor();
-                lastNormalMeteorTime = now;
-            }
-
-            // 1. Авто-дрейф (во время гиперпрыжка скорость увеличивается в 30 раз!)
+            // 1. Медленный авто-дрейф неба
             if (isAutoDrifting && !isDraggingMap) {
-                const driftSpeed = activeCosmosMode === 'hyperdrive' ? 14 : 0.35;
-                map.panBy([driftSpeed, 0], { animate: false });
+                map.panBy([0.35, 0], { animate: false });
                 const center = map.getCenter();
                 if (center.lng > w * 2) {
                     let newLng = ((center.lng % w) + w) % w;
@@ -1059,33 +994,23 @@
 
             fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
 
-            // 2. Космическая пыль (меняет цвет в кровавом режиме и вытягивается в лучи в гиперпрыжке)
+            // 2. Космическая пыль (становится алой в кровавом режиме)
             dustParticles.forEach(p => {
-                const speedMult = activeCosmosMode === 'hyperdrive' ? 25 : 1;
-                p.x += p.vx * speedMult;
+                p.x += p.vx;
                 p.y += p.vy;
                 if (p.x < 0) p.x = fxCanvas.width;
                 if (p.y < 0) p.y = fxCanvas.height;
                 if (p.y > fxCanvas.height) p.y = 0;
 
-                if (activeCosmosMode === 'hyperdrive') {
-                    fxCtx.beginPath();
-                    fxCtx.moveTo(p.x, p.y);
-                    fxCtx.lineTo(p.x + 35, p.y);
-                    fxCtx.strokeStyle = 'rgba(186, 230, 253, ' + (p.alpha * 0.9) + ')';
-                    fxCtx.lineWidth = p.r;
-                    fxCtx.stroke();
-                } else {
-                    fxCtx.beginPath();
-                    fxCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-                    fxCtx.fillStyle = activeCosmosMode === 'blood'
-                        ? 'rgba(248, 113, 113, ' + p.alpha + ')'
-                        : 'rgba(216, 180, 254, ' + p.alpha + ')';
-                    fxCtx.fill();
-                }
+                fxCtx.beginPath();
+                fxCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+                fxCtx.fillStyle = isBloodMode
+                    ? 'rgba(248, 113, 113, ' + p.alpha + ')'
+                    : 'rgba(216, 180, 254, ' + p.alpha + ')';
+                fxCtx.fill();
             });
 
-            // 3. Падающие звёзды
+            // 3. Падающие звёзды в исходной скорости
             for (let i = meteors.length - 1; i >= 0; i--) {
                 const m = meteors[i];
                 m.x += m.vx;
@@ -1101,7 +1026,7 @@
                 const tailY = m.y - m.vy * (m.len / 10);
 
                 const grad = fxCtx.createLinearGradient(m.x, m.y, tailX, tailY);
-                if (activeCosmosMode === 'blood') {
+                if (isBloodMode) {
                     grad.addColorStop(0, 'rgba(255, 220, 220, ' + m.life + ')');
                     grad.addColorStop(0.4, 'rgba(239, 68, 68, ' + (m.life * 0.7) + ')');
                     grad.addColorStop(1, 'rgba(153, 27, 27, 0)');
@@ -1115,7 +1040,7 @@
                 fxCtx.moveTo(m.x, m.y);
                 fxCtx.lineTo(tailX, tailY);
                 fxCtx.strokeStyle = grad;
-                fxCtx.lineWidth = activeCosmosMode === 'starfall' ? 2.4 : 1.8;
+                fxCtx.lineWidth = 1.8;
                 fxCtx.stroke();
             }
         }
