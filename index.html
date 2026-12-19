@@ -229,34 +229,32 @@
             top: 50%;
             left: 50%;
             transform: translate(-50%, -50%);
-            background: radial-gradient(circle, #ffffff 30%, #c084fc 75%, transparent 100%);
+            background: radial-gradient(circle, #ffffff 30%, var(--star-glow, #c084fc) 75%, transparent 100%);
             border-radius: 50%;
-            box-shadow: 0 0 12px 2px rgba(255, 255, 255, 0.9), 0 0 22px 5px rgba(192, 132, 252, 0.8);
+            box-shadow: 0 0 12px 2px rgba(255, 255, 255, 0.9), 0 0 22px 5px var(--star-glow, #c084fc);
         }
 
-        /* Вертикальный луч */
         .cross-star-inner::before {
             width: 3px;
-            height: 42px;
+            height: 44px;
         }
 
-        /* Горизонтальный луч */
         .cross-star-inner::after {
-            width: 42px;
+            width: 44px;
             height: 3px;
         }
 
         @keyframes crossStarPulse {
             0%, 100% {
-                transform: scale(0.9);
-                opacity: 0.85;
+                transform: scale(0.92);
+                opacity: 0.9;
             }
             50% {
                 transform: scale(1.25);
                 opacity: 1;
             }
         }
-
+        
         .leaflet-popup-tip-container {
     display: none !important;
 }
@@ -392,16 +390,20 @@
         }
 
         function getPopupOptions(yCoord, xCoord) {
-            const isHighStar = yCoord > h * 0.62;
+            const isHighStar = yCoord > h * 0.55;
+            const isMobileView = window.innerWidth <= 768;
             
-            const shiftX = (xCoord !== undefined && xCoord > w - 400) ? -165 : 165;
-            const shiftY = isHighStar ? 180 : 120;
+            // Сдвигаем плашку вбок от звезды, чтобы крестик был полностью виден рядом
+            const sideShift = isMobileView ? 125 : 165;
+            const shiftX = (xCoord !== undefined && xCoord > w - 450) ? -sideShift : sideShift;
+            
+            // Для верхних звёзд (y > 55% высоты) опускаем карточку ВНИЗ (345px), для нижних — поднимаем ВВЕРХ (40px)
+            const shiftY = isHighStar ? 345 : 40;
 
             return {
                 autoPan: true,
                 autoPanPaddingTopLeft: L.point(20, 80),
                 autoPanPaddingBottomRight: L.point(20, 20),
-                className: isHighStar ? 'popup-down' : '',
                 offset: L.point(shiftX, shiftY)
             };
         }
@@ -497,7 +499,8 @@
                 let centerMarker = null;
 
                 [-1, 0, 1].forEach(offset => {
-                    const marker = L.circleMarker(L.latLng(y, x + offset * w), currentStarStyle).addTo(map);
+                    const starX = x + offset * w;
+                    const marker = L.circleMarker(L.latLng(y, starX), currentStarStyle).addTo(map);
                     marker.isHovered = false;
                     marker.baseStyle = currentStarStyle;
                     marker.twinklePhase = getPseudoRandom(index + offset) * Math.PI * 2;
@@ -506,19 +509,30 @@
                         this.isHovered = true;
                         this.setStyle({ 
                             fillColor: '#ffffff', 
-                            color: '#c084fc',
+                            color: colorSet.glow,
                             fillOpacity: 1, 
-                            opacity: 0.75,
+                            opacity: 0.85,
                             weight: 6,
                             radius: baseRadius + 2 
                         });
+                        // Зажигаем крестик в цвет звезды при наведении
+                        if (hoverHighlightStar) map.removeLayer(hoverHighlightStar);
+                        hoverHighlightStar = createCrossMarker(y, starX, colorSet.glow);
                     });
+
                     marker.on('mouseout', function() {
                         this.isHovered = false;
                         this.setStyle(this.baseStyle);
+                        if (hoverHighlightStar) {
+                            map.removeLayer(hoverHighlightStar);
+                            hoverHighlightStar = null;
+                        }
                     });
                     
-                    marker.on('click', () => marker.bindPopup(createPopupContent(artist), getPopupOptions(y, x)).openPopup());
+                    marker.on('click', () => {
+                        setSelectedHighlight(y, starX, colorSet.glow);
+                        marker.bindPopup(createPopupContent(artist), getPopupOptions(y, starX)).openPopup();
+                    });
                     
                     allStarsForTwinkle.push(marker);
                     if (offset === 0) centerMarker = marker;
@@ -532,6 +546,7 @@
                     art: artist.art,
                     link: artist.link,
                     searchBlob: searchBlob,
+                    glowColor: colorSet.glow,
                     y: y,
                     x: x,
                     marker: centerMarker
@@ -588,26 +603,33 @@
         const searchInput = document.getElementById('search-input');
         const searchResults = document.getElementById('search-results');
 
-        const crossStarIcon = L.divIcon({
-            className: 'highlight-cross-star',
-            iconSize: L.point(42, 42),
-            iconAnchor: L.point(21, 21),
-            html: '<div class="cross-star-inner"></div>'
-        });
-        let activeHighlightStar = null;
+        let activeHighlightStar = null; // Крестик выбранной (открытой) звезды
+        let hoverHighlightStar = null;  // Временный крестик при наведении мышки
 
-        function showHighlightStar(y, x) {
-            if (activeHighlightStar) {
-                map.removeLayer(activeHighlightStar);
-            }
-            activeHighlightStar = L.marker(L.latLng(y, x), {
-                icon: crossStarIcon,
+        function createCrossMarker(y, x, glowColor) {
+            const icon = L.divIcon({
+                className: 'highlight-cross-star',
+                iconSize: L.point(44, 44),
+                iconAnchor: L.point(22, 22),
+                html: '<div class="cross-star-inner" style="--star-glow: ' + glowColor + ';"></div>'
+            });
+            return L.marker(L.latLng(y, x), {
+                icon: icon,
                 interactive: false,
                 zIndexOffset: 2000
             }).addTo(map);
         }
 
-        map.on('popupclose', () => {
+        function setSelectedHighlight(y, x, glowColor) {
+            if (activeHighlightStar) {
+                map.removeLayer(activeHighlightStar);
+            }
+            activeHighlightStar = createCrossMarker(y, x, glowColor);
+        }
+
+        // Убираем крестик выбранной звезды только при клике по пустому небу или закрытии крестиком
+        map.on('click', () => {
+            searchResults.style.display = 'none';
             if (activeHighlightStar) {
                 map.removeLayer(activeHighlightStar);
                 activeHighlightStar = null;
@@ -641,19 +663,22 @@
                         searchResults.style.display = 'none';
                         searchInput.value = artist.name;
 
+                        // Сначала закрываем старую карточку, если была открыта
+                        map.closePopup();
+
                         const center = map.getCenter();
                         if (center.lng < 0 || center.lng > w) {
                             let newLng = ((center.lng % w) + w) % w;
                             map.setView(L.latLng(center.lat, newLng), map.getZoom(), { animate: false });
                         }
 
-                        showHighlightStar(artist.y, artist.x);
+                        // Зажигаем крестик в цвет найденной звезды — он останется гореть и после подлёта камеры!
+                        setSelectedHighlight(artist.y, artist.x, artist.glowColor);
                         map.flyTo(L.latLng(artist.y, artist.x), getMinFitZoom() + 1.2, { duration: 1.2 });
-
+                        
                         setTimeout(() => {
                             artist.marker.bindPopup(createPopupContent(artist), getPopupOptions(artist.y, artist.x)).openPopup();
                         }, 1250);
-
                     });
                     searchResults.appendChild(div);
                 });
@@ -667,8 +692,6 @@
                 searchResults.style.display = 'block';
             }
         });
-
-        map.on('click', () => { searchResults.style.display = 'none'; });
 
         window.addEventListener('resize', function() {
             const newFitZoom = getMinFitZoom();
