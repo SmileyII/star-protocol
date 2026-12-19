@@ -612,6 +612,15 @@
 
         let activeHighlightStar = null; // Крестик выбранной (открытой) звезды
         let hoverHighlightStar = null;  // Временный крестик при наведении мышки
+        let isFlyingToStar = false;     // Защита, чтобы крестик не гас во время перелёта из поиска
+
+        // Гасим крестик при нажатии на крестик закрытия (×) на самой карточке художника
+        map.on('popupclose', () => {
+            if (!isFlyingToStar && activeHighlightStar) {
+                removeCrossMarkerSmoothly(activeHighlightStar);
+                activeHighlightStar = null;
+            }
+        });
 
         function createCrossMarker(y, x, glowColor) {
             const icon = L.divIcon({
@@ -693,7 +702,8 @@
                         searchResults.style.display = 'none';
                         searchInput.value = artist.name;
 
-                        // Сначала закрываем старую карточку, если была открыта
+                        // Включаем защиту на время перелёта камеры к новой звезде
+                        isFlyingToStar = true;
                         map.closePopup();
 
                         const center = map.getCenter();
@@ -702,12 +712,12 @@
                             map.setView(L.latLng(center.lat, newLng), map.getZoom(), { animate: false });
                         }
 
-                        // Зажигаем крестик в цвет найденной звезды — он останется гореть и после подлёта камеры!
                         setSelectedHighlight(artist.y, artist.x, artist.glowColor);
                         map.flyTo(L.latLng(artist.y, artist.x), getMinFitZoom() + 1.2, { duration: 1.2 });
                         
                         setTimeout(() => {
                             artist.marker.bindPopup(createPopupContent(artist), getPopupOptions(artist.y, artist.x)).openPopup();
+                            isFlyingToStar = false; // Выключаем защиту после открытия карточки
                         }, 1250);
                     });
                     searchResults.appendChild(div);
