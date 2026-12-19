@@ -213,13 +213,21 @@
         .highlight-cross-star {
             pointer-events: none;
             z-index: 2000 !important;
+            opacity: 0;
+            transform: scale(0.5);
+            transition: opacity 0.35s ease, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        .highlight-cross-star.visible {
+            opacity: 1;
+            transform: scale(1);
         }
 
         .cross-star-inner {
             position: relative;
             width: 100%;
             height: 100%;
-            animation: crossStarPulse 1.6s infinite ease-in-out;
+            animation: crossStarPulse 1.8s infinite ease-in-out;
         }
 
         .cross-star-inner::before,
@@ -247,11 +255,9 @@
         @keyframes crossStarPulse {
             0%, 100% {
                 transform: scale(0.92);
-                opacity: 0.9;
             }
             50% {
-                transform: scale(1.25);
-                opacity: 1;
+                transform: scale(1.22);
             }
         }
         
@@ -515,8 +521,7 @@
                             weight: 6,
                             radius: baseRadius + 2 
                         });
-                        // Зажигаем крестик в цвет звезды при наведении
-                        if (hoverHighlightStar) map.removeLayer(hoverHighlightStar);
+                        if (hoverHighlightStar) removeCrossMarkerSmoothly(hoverHighlightStar);
                         hoverHighlightStar = createCrossMarker(y, starX, colorSet.glow);
                     });
 
@@ -524,12 +529,14 @@
                         this.isHovered = false;
                         this.setStyle(this.baseStyle);
                         if (hoverHighlightStar) {
-                            map.removeLayer(hoverHighlightStar);
+                            removeCrossMarkerSmoothly(hoverHighlightStar);
                             hoverHighlightStar = null;
                         }
                     });
                     
-                    marker.on('click', () => {
+                    marker.on('click', (e) => {
+                        // Останавливаем всплытие клика на карту, чтобы крестик фиксировался с 1-го нажатия!
+                        L.DomEvent.stopPropagation(e);
                         setSelectedHighlight(y, starX, colorSet.glow);
                         marker.bindPopup(createPopupContent(artist), getPopupOptions(y, starX)).openPopup();
                     });
@@ -613,25 +620,48 @@
                 iconAnchor: L.point(22, 22),
                 html: '<div class="cross-star-inner" style="--star-glow: ' + glowColor + ';"></div>'
             });
-            return L.marker(L.latLng(y, x), {
+            const m = L.marker(L.latLng(y, x), {
                 icon: icon,
                 interactive: false,
                 zIndexOffset: 2000
             }).addTo(map);
+
+            // Запускаем плавное появление на следующем кадре отрисовки
+            requestAnimationFrame(() => {
+                const el = m.getElement();
+                if (el) el.classList.add('visible');
+            });
+
+            return m;
+        }
+
+        function removeCrossMarkerSmoothly(markerToRemove) {
+            if (!markerToRemove) return;
+            const el = markerToRemove.getElement();
+            if (el) {
+                el.classList.remove('visible');
+                setTimeout(() => {
+                    if (map.hasLayer(markerToRemove)) {
+                        map.removeLayer(markerToRemove);
+                    }
+                }, 350);
+            } else if (map.hasLayer(markerToRemove)) {
+                map.removeLayer(markerToRemove);
+            }
         }
 
         function setSelectedHighlight(y, x, glowColor) {
             if (activeHighlightStar) {
-                map.removeLayer(activeHighlightStar);
+                removeCrossMarkerSmoothly(activeHighlightStar);
             }
             activeHighlightStar = createCrossMarker(y, x, glowColor);
         }
 
-        // Убираем крестик выбранной звезды только при клике по пустому небу или закрытии крестиком
+        // Убираем крестик только при клике по пустому месту неба
         map.on('click', () => {
             searchResults.style.display = 'none';
             if (activeHighlightStar) {
-                map.removeLayer(activeHighlightStar);
+                removeCrossMarkerSmoothly(activeHighlightStar);
                 activeHighlightStar = null;
             }
         });
