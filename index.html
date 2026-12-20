@@ -1165,7 +1165,6 @@
         resizeFxCanvas();
         window.addEventListener('resize', resizeFxCanvas);
 
-        // Создаём 25 лёгких пылинок, парящих в космосе
         const dustParticles = Array.from({ length: 25 }, () => ({
             x: Math.random() * window.innerWidth,
             y: Math.random() * window.innerHeight,
@@ -1203,10 +1202,7 @@
 
             fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
 
-            if (isCursorBlackHoleActive) {
-                const nowTime = Date.now();
-
-            // 1. Управляем самой чёрной дырой на курсоре
+            const nowTime = Date.now();
             let bhLatLng = null;
             let captureRadiusPx = 0;
             let swallowRadiusPx = 0;
@@ -1237,9 +1233,7 @@
                 }
             }
 
-            // 2. Единый цикл гравитации и возврата для всех затронутых звёзд
             allStarsForTwinkle.forEach(star => {
-                // Если дыра активна — проверяем попадание в её радиус (втягиваем даже те, что уже начали возвращаться!)
                 if (isCursorBlackHoleActive && bhLatLng) {
                     const currentStarPos = star.isSwallowed ? star.homeLatLng : star.getLatLng();
                     const starPoint = map.latLngToContainerPoint(currentStarPos);
@@ -1250,8 +1244,8 @@
                         star.lastTouchedTime = nowTime;
 
                         const cur = star.getLatLng();
-                        const nextLat = cur.lat + (bhLatLng.lat - cur.lat) * 0.18;
-                        const nextLng = cur.lng + (bhLatLng.lng - cur.lng) * 0.18;
+                        const nextLat = cur.lat + (bhLatLng.lat - currentPos.lat) * 0.18;
+                        const nextLng = cur.lng + (bhLatLng.lng - currentPos.lng) * 0.18;
                         star.setLatLng([nextLat, nextLng]);
 
                         if (distPx < swallowRadiusPx) {
@@ -1259,26 +1253,23 @@
                             star.setLatLng(bhLatLng);
                             star.setStyle({ fillOpacity: 0, opacity: 0 });
                         }
-                        return; // Звезда сейчас под действием дыры, возвращать рано
+                        return;
                     }
                 }
 
-                // Если звезда была сдвинута или проглочена, и дыра её отпустила больше 3.5 сек назад — возвращаем домой!
                 if (star.isPulled || star.isSwallowed) {
-                    const waitDelay = star.isSwallowed ? 3500 : 800; // Сдвинутые возвращаются почти сразу, проглоченные — через 3.5 сек
+                    const waitDelay = star.isSwallowed ? 3500 : 800;
                     if (nowTime - star.lastTouchedTime > waitDelay) {
                         const cur = star.getLatLng();
                         const dLat = star.homeLatLng.lat - cur.lat;
                         const dLng = star.homeLatLng.lng - cur.lng;
 
-                        // Если уже почти на месте — ставим точно в якорь и сбрасываем флаги
                         if (Math.abs(dLat) < 0.5 && Math.abs(dLng) < 0.5) {
                             star.setLatLng(star.homeLatLng);
                             if (star.baseStyle) star.setStyle(star.baseStyle);
                             star.isSwallowed = false;
                             star.isPulled = false;
                         } else {
-                            // Плавно летим обратно на родное место
                             star.setLatLng([cur.lat + dLat * 0.08, cur.lng + dLng * 0.08]);
                             if (star.isSwallowed) {
                                 star.setStyle({
