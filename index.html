@@ -877,39 +877,54 @@
             map.closePopup();
             isAutoDrifting = false;
 
+            // Оставляем ваш атмосферный текст уведомления
             toastEl.textContent = 'Разгони свет под пристанищем последней звезды! Lostandra!';
             toastEl.classList.add('show');
 
             const center = map.getCenter();
-            const viewBounds = map.getBounds().pad(0.35);
-            const visibleStars = [];
+            const bounds = map.getBounds();
+            
+            // Вычисляем радиус большого круга, перекрывающего весь экран с запасом (никаких прямоугольников!)
+            const halfW = (bounds.getEast() - bounds.getWest()) * 0.5;
+            const halfH = (bounds.getNorth() - bounds.getSouth()) * 0.5;
+            const maxCaptureRadius = Math.hypot(halfW, halfH) * 1.45;
 
-            // Предварительно вычисляем полярные координаты (радиус и угол) для каждой звезды вокруг центра экрана
+            const vortexStars = [];
+
             allStarsForTwinkle.forEach(star => {
-                if (viewBounds.contains(star.origLatLng)) {
-                    const dLat = star.origLatLng.lat - center.lat;
-                    const dLng = star.origLatLng.lng - center.lng;
-                    visibleStars.push({
+                const dLat = star.origLatLng.lat - center.lat;
+                const dLng = star.origLatLng.lng - center.lng;
+                const dist = Math.hypot(dLat, dLng);
+
+                // Отбираем по КРУГУ, а не по прямоугольнику экрана
+                if (dist <= maxCaptureRadius) {
+                    const normDist = dist / maxCaptureRadius; // 0 в центре, 1 на дальнем краю
+                    vortexStars.push({
                         marker: star,
-                        radius: Math.hypot(dLat, dLng),
-                        angle: Math.atan2(dLat, dLng)
+                        radius: dist,
+                        angle: Math.atan2(dLat, dLng),
+                        // Ближние звёзды закручиваются сильнее и втягиваются быстрее (эффект водоворота)
+                        spinAmount: Math.PI * (3.2 - normDist * 1.6),
+                        delayFactor: normDist * 0.25
                     });
                 } else {
                     star.setStyle({ fillOpacity: 0, opacity: 0 });
                 }
             });
 
-            // 1. Фаза спирального стягивания к центру (~2.1 секунды)
+            // 1. Фаза закручивания в водоворот (~2.4 секунды)
             let progress = 0;
-            const totalSpin = Math.PI * 2.5; // Угол закручивания спирали (1.25 полного оборота)
 
             const collapseInterval = setInterval(() => {
-                progress += 0.028;
-                const ease = progress * progress; // Плавное ускорение к центру
+                progress += 0.025;
 
-                visibleStars.forEach(item => {
+                vortexStars.forEach(item => {
+                    // Индивидуальный прогресс каждой звезды с учётом её удаления от центра
+                    const localP = Math.max(0, Math.min(1, (progress - item.delayFactor) / (1 - item.delayFactor)));
+                    const ease = localP * localP;
+
                     const currentR = item.radius * (1 - ease);
-                    const currentTheta = item.angle + totalSpin * ease;
+                    const currentTheta = item.angle + item.spinAmount * ease;
 
                     const lat = center.lat + currentR * Math.sin(currentTheta);
                     const lng = center.lng + currentR * Math.cos(currentTheta);
@@ -919,7 +934,7 @@
                 if (progress >= 1) {
                     clearInterval(collapseInterval);
 
-                    // 2. Вспышка сверхновой в центре и полное исчезновение звёзд
+                    // 2. Вспышка сверхновой в центре и полное исчезновение всех звёзд
                     allStarsForTwinkle.forEach(star => {
                         star.setStyle({ fillOpacity: 0, opacity: 0 });
                         star.setLatLng(center);
@@ -928,33 +943,33 @@
                     supernovaEl.classList.remove('fade-out');
                     supernovaEl.classList.add('burst');
 
-                    // Через 0.5 сек сверхновая мягко схлопывается в ничто
                     setTimeout(() => {
                         supernovaEl.classList.remove('burst');
                         supernovaEl.classList.add('fade-out');
-                    }, 500);
+                    }, 550);
 
-                    // 3. Пауза чистого звёздного полотна без точек (9 секунд = 9000 мс)
+                    // 3. Пауза пустого ночного полотна (9 секунд)
                     setTimeout(() => {
                         toastEl.textContent = 'Освети тьму в потоке жемчужных слёз...';
 
-                        // Небольшая вспышка рождения перед разлётом
                         supernovaEl.classList.remove('fade-out');
                         supernovaEl.classList.add('burst');
                         setTimeout(() => {
                             supernovaEl.classList.remove('burst');
                             supernovaEl.classList.add('fade-out');
-                        }, 400);
+                        }, 450);
 
+                        // 4. Обратный спиральный разлёт
                         let expandProgress = 0;
                         const expandInterval = setInterval(() => {
-                            expandProgress += 0.025;
-                            const easeOut = 1 - Math.pow(1 - expandProgress, 3);
+                            expandProgress += 0.022;
 
-                            visibleStars.forEach(item => {
+                            vortexStars.forEach(item => {
+                                const localP = Math.max(0, Math.min(1, (expandProgress - item.delayFactor * 0.6) / (1 - item.delayFactor * 0.6)));
+                                const easeOut = 1 - Math.pow(1 - localP, 3);
+
                                 const currentR = item.radius * easeOut;
-                                // Раскручиваем в обратную сторону, чтобы финиш совпал с исходным углом item.angle
-                                const currentTheta = item.angle + totalSpin * (1 - easeOut);
+                                const currentTheta = item.angle + item.spinAmount * (1 - easeOut);
 
                                 const lat = center.lat + currentR * Math.sin(currentTheta);
                                 const lng = center.lng + currentR * Math.cos(currentTheta);
@@ -969,7 +984,7 @@
                             if (expandProgress >= 1) {
                                 clearInterval(expandInterval);
 
-                                // Возвращаем все звёзды на точные орбиты и возобновляем мерцание
+                                // Возвращаем абсолютно все звёзды на свои законные орбиты
                                 allStarsForTwinkle.forEach(star => {
                                     star.setLatLng(star.origLatLng);
                                     if (star.baseStyle) star.setStyle(star.baseStyle);
