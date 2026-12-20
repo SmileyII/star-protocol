@@ -1113,13 +1113,17 @@
         const meteors = [];
 
         function spawnMeteor() {
-            const showerBoost = isMeteorShowerActive ? 1.4 : 1;
+            const scale = isMeteorShowerActive ? (0.9 + Math.random() * 1.7) : (0.85 + Math.random() * 0.35);
+            const speedBoost = isMeteorShowerActive ? (1.1 + scale * 0.25) : 1;
+
             meteors.push({
-                x: Math.random() * fxCanvas.width * 1.3,
+                x: Math.random() * fxCanvas.width * 1.35,
                 y: Math.random() * fxCanvas.height * (isMeteorShowerActive ? 0.65 : 0.45),
-                vx: (-7 - Math.random() * 6) * showerBoost,
-                vy: (3 + Math.random() * 3) * showerBoost,
-                len: (70 + Math.random() * 60) * showerBoost,
+                vx: (-7 - Math.random() * 5) * speedBoost,
+                vy: (3 + Math.random() * 2.5) * speedBoost,
+                len: (75 + Math.random() * 65) * scale,
+                width: 1.5 * scale, // Индивидуальная толщина хвоста
+                headSize: scale > 1.5 ? scale * 1.3 : 0, // Яркая голова у крупных метеоритов
                 life: 1.0
             });
         }
@@ -1176,8 +1180,8 @@
 
                 const tailX = m.x - m.vx * (m.len / 10);
                 const tailY = m.y - m.vy * (m.len / 10);
-
                 const grad = fxCtx.createLinearGradient(m.x, m.y, tailX, tailY);
+
                 if (isBloodMode) {
                     grad.addColorStop(0, 'rgba(255, 220, 220, ' + m.life + ')');
                     grad.addColorStop(0.4, 'rgba(239, 68, 68, ' + (m.life * 0.7) + ')');
@@ -1192,10 +1196,20 @@
                 fxCtx.moveTo(m.x, m.y);
                 fxCtx.lineTo(tailX, tailY);
                 fxCtx.strokeStyle = grad;
-                fxCtx.lineWidth = 1.8;
+                fxCtx.lineWidth = m.width || 1.8;
+                fxCtx.lineCap = 'round';
                 fxCtx.stroke();
+
+                // Рисуем яркое светящееся ядро на конце у крупных метеоров
+                if (m.headSize > 0) {
+                    fxCtx.beginPath();
+                    fxCtx.arc(m.x, m.y, m.headSize, 0, Math.PI * 2);
+                    fxCtx.fillStyle = isBloodMode
+                        ? 'rgba(254, 202, 202, ' + m.life + ')'
+                        : 'rgba(255, 255, 255, ' + m.life + ')';
+                    fxCtx.fill();
+                }
             }
-        }
         animateAtmosphere();
         
     </script>
