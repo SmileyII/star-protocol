@@ -1002,14 +1002,14 @@
             isBloodMode = true;
             document.body.classList.add('blood-cosmos');
 
-            toastEl.textContent = '🩸 Кровавое затмение накрыло космос...';
+            toastEl.textContent = 'Окровавленные струны сыграют мелодию жатвы! Bloodaria!';
             toastEl.classList.add('show');
 
             cosmosModeTimer = setTimeout(() => {
                 document.body.classList.remove('blood-cosmos');
                 toastEl.classList.remove('show');
                 isBloodMode = false;
-            }, 15000);
+            }, 20000);
         }
 
         function playCosmicClick() {
@@ -1115,12 +1115,12 @@
                 if (Math.random() > 0.4) spawnMeteor();
             }, 250);
 
-            // Через 12 секунд дождь плавно заканчивается
+            // Через 22 секунд дождь плавно заканчивается
             meteorShowerTimer = setTimeout(() => {
                 clearInterval(meteorShowerSpawner);
                 toastEl.classList.remove('show');
                 isMeteorShowerActive = false;
-            }, 12000);
+            }, 25000);
         }
 
         let isCursorBlackHoleActive = false;
@@ -1245,7 +1245,7 @@
                 isFirefliesActive = false;
                 firefliesList = [];
                 toastEl.classList.remove('show');
-            }, 14000);
+            }, 100000);
         }
 
         // Разлёт светлячков фейерверком при клике по небу во время события
@@ -1278,7 +1278,7 @@
                 document.body.classList.remove('frost-cosmos');
                 toastEl.classList.remove('show');
                 isFrostMode = false;
-            }, 14000);
+            }, 20000);
         }
 
         // 4. Кнопка «Случайный художник»
