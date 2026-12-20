@@ -368,6 +368,33 @@
             opacity: 1;
             transform: translateX(-50%) translateY(0);
         }
+
+        #lostandra-flash {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 9400;
+            opacity: 0;
+            background: radial-gradient(circle at center, 
+                #ffffff 0%, 
+                #f3e8ff 35%, 
+                rgba(192, 132, 252, 0.85) 70%, 
+                rgba(15, 23, 42, 0.95) 100%);
+            backdrop-filter: blur(20px);
+            transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        #lostandra-flash.active {
+            opacity: 1;
+        }
+
+        #lostandra-flash.fading {
+            opacity: 0;
+            transition: opacity 1.4s ease-out;
+        }
         
     </style>
 </head>
@@ -398,6 +425,8 @@
     <div id="map"></div>
 
     <div id="event-toast"></div>
+
+    <div id="lostandra-flash"></div>
     
     <div id="blackhole-easter-egg" title="Нажмите, чтобы закрыть">
         <div class="bh-accretion-disk"></div>
@@ -832,6 +861,76 @@
             }, 15000);
         }
 
+        function playCosmicClick() {
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                const ctx = new AudioCtx();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(1400, ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(180, ctx.currentTime + 0.06);
+
+                gain.gain.setValueAtTime(0.35, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.065);
+
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+
+                osc.start();
+                osc.stop(ctx.currentTime + 0.07);
+            } catch (e) {}
+        }
+
+        let isLostandraActive = false;
+        const lostandraFlashEl = document.getElementById('lostandra-flash');
+
+        function activateLostandraEvent() {
+            if (isLostandraActive) return;
+            isLostandraActive = true;
+
+            searchResults.style.display = 'none';
+            searchInput.blur();
+            map.closePopup();
+
+            // 1. Звучит короткий щелчок и вспыхивает яркий свет, замыливающий всё
+            playCosmicClick();
+            lostandraFlashEl.classList.remove('fading');
+            lostandraFlashEl.classList.add('active');
+
+            toastEl.textContent = 'Разгони свет под пристанищем последней звезды! Lostandra!';
+            toastEl.classList.add('show');
+
+            // 2. На пике вспышки (через 0.45 сек) скрываем слой Canvas со звёздами целиком
+            // Обычное мерцание внутри продолжает работать, поэтому ничего не ломается!
+            const starsLayer = canvasRenderer._container;
+            setTimeout(() => {
+                if (starsLayer) {
+                    starsLayer.style.transition = 'none';
+                    starsLayer.style.opacity = '0';
+                }
+
+                // Свет плавно рассеивается, открывая чистое ночное полотно без звёзд
+                lostandraFlashEl.classList.remove('active');
+                lostandraFlashEl.classList.add('fading');
+            }, 450);
+
+            // 3. Через 9 секунд чистого космоса звёзды плавно проявляются на своих местах
+            setTimeout(() => {
+                if (starsLayer) {
+                    starsLayer.style.transition = 'opacity 2.2s ease-in-out';
+                    starsLayer.style.opacity = '1';
+                }
+                toastEl.classList.remove('show');
+
+                setTimeout(() => {
+                    isLostandraActive = false;
+                }, 2200);
+            }, 9000);
+        }
+
         searchInput.addEventListener('input', function() {
             const rawQuery = this.value;
             const code = rawQuery.trim().toLowerCase();
@@ -846,6 +945,11 @@
             // Секретный код для кровавого космоса
             if (code === 'bloodaria') {
                 activateBloodCosmos();
+                return;
+            }
+
+            if (code === 'lostandra') {
+                activateLostandraEvent();
                 return;
             }
 
