@@ -488,7 +488,7 @@
 
         /* Эффект: Ледяной космос (glacirondo) */
         body.frost-cosmos #map {
-            filter: hue-rotate(190deg) saturate(1.4) brightness(1.08) contrast(1.1);
+            filter: hue-rotate(175deg) saturate(1.15) brightness(1.15) contrast(1.18);
         }
 
         #frost-vignette {
@@ -501,8 +501,17 @@
             z-index: 445;
             opacity: 0;
             transition: opacity 1.5s ease;
-            box-shadow: inset 0 0 95px 35px rgba(186, 230, 253, 0.55), inset 0 0 30px 10px rgba(255, 255, 255, 0.7);
-            background: radial-gradient(circle, transparent 55%, rgba(125, 211, 252, 0.18) 100%);
+            /* Широкая ледяная рамка, сжимающаяся к центру */
+            box-shadow: 
+                inset 0 0 150px 65px rgba(186, 230, 253, 0.65),
+                inset 0 0 60px 25px rgba(255, 255, 255, 0.85),
+                inset 0 0 260px 100px rgba(56, 189, 248, 0.35);
+            /* Кристаллические ледяные лучи и узоры по краям экрана */
+            background: 
+                radial-gradient(circle, transparent 42%, rgba(186, 230, 253, 0.25) 85%, rgba(255, 255, 255, 0.5) 100%),
+                repeating-conic-gradient(from 0deg at 50% 50%, rgba(255, 255, 255, 0.08) 0deg 2deg, transparent 2deg 8deg);
+            -webkit-mask-image: radial-gradient(circle, transparent 45%, black 92%);
+            mask-image: radial-gradient(circle, transparent 45%, black 92%);
         }
 
         body.frost-cosmos #frost-vignette {
@@ -1156,16 +1165,43 @@
             searchResults.style.display = 'none';
             searchInput.blur();
 
-            const viewBounds = map.getBounds().pad(-0.1);
+            // Берём звёзды ближе к центральной области экрана
+            const viewBounds = map.getBounds().pad(-0.2);
             const candidates = allStarsForTwinkle.filter(s => !s.isSwallowed && viewBounds.contains(s.getLatLng()));
             
-            if (candidates.length < 3) return;
+            if (candidates.length < 4) return;
 
-            // Выбираем 7 случайных звёзд на экране и сортируем их слева направо, чтобы линии не путались
-            const shuffled = candidates.sort(() => 0.5 - Math.random()).slice(0, 7);
-            shuffled.sort((a, b) => a.getLatLng().lng - b.getLatLng().lng);
+            // Выбираем 1 случайную стартовую звезду
+            const startStar = candidates[Math.floor(Math.random() * candidates.length)];
+            const chain = [startStar];
+            const used = new Set([startStar]);
 
-            constellationStars = shuffled;
+            // 6 раз подряд находим САМУЮ БЛИЗКУЮ непосещённую звезду к последней в цепочке
+            for (let step = 0; step < 6; step++) {
+                const lastPos = chain[chain.length - 1].getLatLng();
+                let nearest = null;
+                let minDist = Infinity;
+
+                candidates.forEach(cand => {
+                    if (used.has(cand)) return;
+                    const p = cand.getLatLng();
+                    const dist = Math.hypot(p.lat - lastPos.lat, p.lng - lastPos.lng);
+                    // Исключаем слишком близкие (слипшиеся) и берём ближайшего соседа
+                    if (dist > 25 && dist < minDist) {
+                        minDist = dist;
+                        nearest = cand;
+                    }
+                });
+
+                if (nearest) {
+                    chain.push(nearest);
+                    used.add(nearest);
+                } else {
+                    break;
+                }
+            }
+
+            constellationStars = chain;
             constellationAlpha = 1;
 
             toastEl.textContent = 'Сложитесь нити в узор, заточив мой первозданный взор! Asterisma!';
@@ -1583,15 +1619,34 @@
 
             // 5. Отрисовка светлячков вокруг курсора (formnebula)
             if (isFirefliesActive && firefliesList.length > 0) {
-                firefliesList.forEach(f => {
-                    f.orbitAngle += 0.04;
-                    const targetX = pointerX + Math.cos(f.orbitAngle) * f.orbitRadius;
-                    const targetY = pointerY + Math.sin(f.orbitAngle) * f.orbitRadius;
+                let targetCenterX = pointerX;
+                let targetCenterY = pointerY;
+                let rx = 45; // Радиус орбиты по горизонтали
+                let ry = 45; // Радиус орбиты по вертикали
 
-                    f.vx += (targetX - f.x) * 0.015;
-                    f.vy += (targetY - f.y) * 0.015;
-                    f.vx *= 0.88;
-                    f.vy *= 0.88;
+                // Если открыта карточка художника — светлячки перелетают к ней и облетают её по периметру!
+                const activePopupEl = document.querySelector('.leaflet-popup-content-wrapper');
+                if (isPopupOpen && activePopupEl) {
+                    const rect = activePopupEl.getBoundingClientRect();
+                    if (rect.width > 0 && rect.height > 0) {
+                        targetCenterX = rect.left + rect.width / 2;
+                        targetCenterY = rect.top + rect.height / 2;
+                        rx = rect.width / 2 + 16;  // Облетают ровно вдоль боковых границ плашки
+                        ry = rect.height / 2 + 16; // Облетают ровно вдоль верхней и нижней границ
+                    }
+                }
+
+                firefliesList.forEach((f, idx) => {
+                    f.orbitAngle += 0.035;
+                    // Добавляем лёгкое индивидуальное покачивание орбиты, чтобы рой выглядел живым
+                    const waveOffset = Math.sin(Date.now() * 0.002 + idx) * 8;
+                    const targetX = targetCenterX + Math.cos(f.orbitAngle) * (rx + waveOffset);
+                    const targetY = targetCenterY + Math.sin(f.orbitAngle) * (ry + waveOffset);
+
+                    f.vx += (targetX - f.x) * 0.025;
+                    f.vy += (targetY - f.y) * 0.025;
+                    f.vx *= 0.86;
+                    f.vy *= 0.86;
 
                     f.x += f.vx;
                     f.y += f.vy;
@@ -1600,7 +1655,7 @@
                     fxCtx.arc(f.x, f.y, f.size, 0, Math.PI * 2);
                     fxCtx.fillStyle = f.color;
                     fxCtx.shadowColor = f.color;
-                    fxCtx.shadowBlur = 8;
+                    fxCtx.shadowBlur = 10;
                     fxCtx.fill();
                 });
                 fxCtx.shadowBlur = 0;
