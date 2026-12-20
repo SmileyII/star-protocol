@@ -695,8 +695,9 @@
                     const starX = x + offset * w;
                     const startPos = L.latLng(y, starX);
                     const marker = L.circleMarker(startPos, currentStarStyle).addTo(map);
-                    marker.homeLatLng = L.latLng(y, starX);
                     marker.baseStyle = currentStarStyle;
+                    marker.twinklePhase = getPseudoRandom(index + offset) * Math.PI * 2;
+                    marker.homeLatLng = L.latLng(y, starX);
                     marker.isHovered = false;
                     marker.isSwallowed = false;
                     marker.isPulled = false;
@@ -776,28 +777,30 @@
 
         let twinkleCursor = 0;
         let isDraggingMap = false;
-        map.on('movestart', () => { isDraggingMap = true; });
-        map.on('moveend', () => { isDraggingMap = false; });
+        map.on('dragstart', () => { isDraggingMap = true; });
+        map.on('dragend', () => { isDraggingMap = false; });
 
         setInterval(() => {
             if (isDraggingMap || document.hidden || allStarsForTwinkle.length === 0) return;
 
-            const time = Date.now() * 0.003;
-            const batchSize = 80;
+            const time = Date.now() * 0.0025;
+            const batchSize = Math.ceil(allStarsForTwinkle.length / 4);
 
             for (let i = 0; i < batchSize; i++) {
                 const star = allStarsForTwinkle[twinkleCursor];
                 twinkleCursor = (twinkleCursor + 1) % allStarsForTwinkle.length;
 
-                if (!star || star.isHovered || star.isSwallowed) continue;
+                if (!star || star.isHovered || star.isSwallowed || star.isPulled) continue;
 
-                const wave = Math.sin(time + star.twinklePhase);
+                const rawWave = (Math.sin(time + star.twinklePhase) + 1) * 0.5;
+                const pulse = rawWave * rawWave;
+
                 star.setStyle({
-                    fillOpacity: 0.6 + wave * 0.35,
-                    opacity: Math.max(0.05, 0.2 + wave * 0.2)
+                    fillOpacity: 0.08 + pulse * 0.92,
+                    opacity: pulse * 0.45
                 });
             }
-        }, 90);
+        }, 75);
 
         const searchInput = document.getElementById('search-input');
         const searchResults = document.getElementById('search-results');
