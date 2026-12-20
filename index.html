@@ -937,6 +937,42 @@
             }, 9000);
         }
 
+        let isMeteorShowerActive = false;
+        let meteorShowerTimer = null;
+        let meteorShowerSpawner = null;
+
+        function activateMeteorsizEvent() {
+            clearTimeout(meteorShowerTimer);
+            clearInterval(meteorShowerSpawner);
+
+            searchResults.style.display = 'none';
+            searchInput.blur();
+            isMeteorShowerActive = true;
+
+            toastEl.textContent = 'Танец мечей, перешитый затмением времени! Meteorsiz!';
+            toastEl.classList.add('show');
+
+            // Сразу запускаем первую волну метеоров
+            for (let i = 0; i < 8; i++) {
+                setTimeout(spawnMeteor, i * 120);
+            }
+
+            // Постоянный поток новых метеоров каждые 250 мс (по 2-3 штуки за раз)
+            meteorShowerSpawner = setInterval(() => {
+                if (document.hidden) return;
+                spawnMeteor();
+                spawnMeteor();
+                if (Math.random() > 0.4) spawnMeteor();
+            }, 250);
+
+            // Через 12 секунд дождь плавно заканчивается
+            meteorShowerTimer = setTimeout(() => {
+                clearInterval(meteorShowerSpawner);
+                toastEl.classList.remove('show');
+                isMeteorShowerActive = false;
+            }, 12000);
+        }
+
         searchInput.addEventListener('input', function() {
             const rawQuery = this.value;
             const code = rawQuery.trim().toLowerCase();
@@ -956,6 +992,11 @@
 
             if (code === 'lostandra') {
                 activateLostandraEvent();
+                return;
+            }
+
+            if (code === 'meteorsiz') {
+                activateMeteorsizEvent();
                 return;
             }
 
@@ -1072,12 +1113,13 @@
         const meteors = [];
 
         function spawnMeteor() {
+            const showerBoost = isMeteorShowerActive ? 1.4 : 1;
             meteors.push({
-                x: Math.random() * fxCanvas.width * 1.2,
-                y: Math.random() * fxCanvas.height * 0.45,
-                vx: -7 - Math.random() * 6,
-                vy: 3 + Math.random() * 3,
-                len: 70 + Math.random() * 60,
+                x: Math.random() * fxCanvas.width * 1.3,
+                y: Math.random() * fxCanvas.height * (isMeteorShowerActive ? 0.65 : 0.45),
+                vx: (-7 - Math.random() * 6) * showerBoost,
+                vy: (3 + Math.random() * 3) * showerBoost,
+                len: (70 + Math.random() * 60) * showerBoost,
                 life: 1.0
             });
         }
