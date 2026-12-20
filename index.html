@@ -619,10 +619,10 @@
 
                 [-1, 0, 1].forEach(offset => {
                     const starX = x + offset * w;
-                    const startPos = L.latLng(y, starX);
-                    const marker = L.circleMarker(startPos, currentStarStyle).addTo(map);
-                    marker.origLatLng = startPos; // Запоминаем родное место звезды на небе
+                    const marker = L.circleMarker(L.latLng(y, starX), currentStarStyle).addTo(map);
                     marker.isHovered = false;
+                    marker.baseStyle = currentStarStyle;
+                    marker.twinklePhase = getPseudoRandom(index + offset) * Math.PI * 2;
                     
                     marker.on('mouseover', function() {
                         this.isHovered = true;
@@ -701,7 +701,7 @@
         map.on('moveend', () => { isDraggingMap = false; });
 
         setInterval(() => {
-            if (isDraggingMap || isSingularityActive || document.hidden || allStarsForTwinkle.length === 0) return;
+            if (isDraggingMap || document.hidden || allStarsForTwinkle.length === 0) return;
 
             const time = Date.now() * 0.003;
             const batchSize = 80;
@@ -822,7 +822,7 @@
             isBloodMode = true;
             document.body.classList.add('blood-cosmos');
 
-            toastEl.textContent = 'Муза из кровавых струн взыграет в плоти звёзд! Bloodaria!';
+            toastEl.textContent = '🩸 Кровавое затмение накрыло космос...';
             toastEl.classList.add('show');
 
             cosmosModeTimer = setTimeout(() => {
@@ -830,94 +830,6 @@
                 toastEl.classList.remove('show');
                 isBloodMode = false;
             }, 15000);
-        }
-
-        let isSingularityActive = false;
-
-        function activateLostandraEvent() {
-            if (isSingularityActive) return; // Защита от повторного запуска во время анимации
-            isSingularityActive = true;
-
-            searchResults.style.display = 'none';
-            searchInput.blur();
-            map.closePopup();
-            isAutoDrifting = false;
-
-            toastEl.textContent = 'Разгони свет под последним пристанищем последней звезды! Lostandra!';
-            toastEl.classList.add('show');
-
-            const center = map.getCenter();
-            const viewBounds = map.getBounds().pad(0.3); // Берем видимый экран + небольшой запас
-            const visibleStars = [];
-
-            // Отбираем звёзды в поле зрения для плавной анимации, а далекие просто скрываем
-            allStarsForTwinkle.forEach(star => {
-                if (viewBounds.contains(star.origLatLng)) {
-                    visibleStars.push(star);
-                } else {
-                    star.setStyle({ fillOpacity: 0, opacity: 0 });
-                }
-            });
-
-            // 1. Фаза стягивания в одну точку (занимает ~1.8 секунды)
-            let progress = 0;
-            const collapseInterval = setInterval(() => {
-                progress += 0.035;
-                // Плавное ускорение к центру (easeInCubic)
-                const ease = progress * progress * progress;
-
-                visibleStars.forEach(star => {
-                    const lat = star.origLatLng.lat + (center.lat - star.origLatLng.lat) * ease;
-                    const lng = star.origLatLng.lng + (center.lng - star.origLatLng.lng) * ease;
-                    star.setLatLng([lat, lng]);
-                });
-
-                if (progress >= 1) {
-                    clearInterval(collapseInterval);
-
-                    // 2. Фаза исчезновения: все звёзды гаснут в темноте
-                    allStarsForTwinkle.forEach(star => {
-                        star.setStyle({ fillOpacity: 0, opacity: 0 });
-                        star.setLatLng(center);
-                    });
-
-                    // 3. Через 3.5 секунды пустого неба начинаем возвращение звёзд на свои места
-                    setTimeout(() => {
-                        toastEl.textContent = 'Освети тьму в потоке жемчужных слёз...';
-
-                        let expandProgress = 0;
-                        const expandInterval = setInterval(() => {
-                            expandProgress += 0.03;
-                            // Плавное замедление при подлёте к родному месту (easeOutCubic)
-                            const easeOut = 1 - Math.pow(1 - expandProgress, 3);
-
-                            visibleStars.forEach(star => {
-                                const lat = center.lat + (star.origLatLng.lat - center.lat) * easeOut;
-                                const lng = center.lng + (star.origLatLng.lng - center.lng) * easeOut;
-                                star.setLatLng([lat, lng]);
-                                star.setStyle({
-                                    fillOpacity: (star.baseStyle ? star.baseStyle.fillOpacity : 0.85) * easeOut,
-                                    opacity: (star.baseStyle ? star.baseStyle.opacity : 0.3) * easeOut
-                                });
-                            });
-
-                            if (expandProgress >= 1) {
-                                clearInterval(expandInterval);
-
-                                // Возвращаем абсолютно все звёзды на точные координаты и включаем мерцание
-                                allStarsForTwinkle.forEach(star => {
-                                    star.setLatLng(star.origLatLng);
-                                    if (star.baseStyle) star.setStyle(star.baseStyle);
-                                });
-
-                                toastEl.classList.remove('show');
-                                isSingularityActive = false;
-                                isAutoDrifting = true;
-                            }
-                        }, 30);
-                    }, 3500);
-                }
-            }, 30);
         }
 
         searchInput.addEventListener('input', function() {
@@ -934,11 +846,6 @@
             // Секретный код для кровавого космоса
             if (code === 'bloodaria') {
                 activateBloodCosmos();
-                return;
-            }
-
-            if (code === 'lostandra') {
-                activateLostandraEvent();
                 return;
             }
 
