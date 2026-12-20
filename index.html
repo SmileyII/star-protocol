@@ -730,14 +730,14 @@
 
         let twinkleCursor = 0;
         let isDraggingMap = false;
-        map.on('movestart', () => { isDraggingMap = true; });
-        map.on('moveend', () => { isDraggingMap = false; });
+        map.on('dragstart', () => { isDraggingMap = true; });
+        map.on('dragend', () => { isDraggingMap = false; });
 
         setInterval(() => {
             if (isDraggingMap || isSingularityActive || document.hidden || allStarsForTwinkle.length === 0) return;
 
-            const time = Date.now() * 0.003;
-            const batchSize = 80;
+            const time = Date.now() * 0.004;
+            const batchSize = 100; // Обновляем по 100 звёзд за такт
 
             for (let i = 0; i < batchSize; i++) {
                 const star = allStarsForTwinkle[twinkleCursor];
@@ -747,11 +747,11 @@
 
                 const wave = Math.sin(time + star.twinklePhase);
                 star.setStyle({
-                    fillOpacity: 0.6 + wave * 0.35,
-                    opacity: Math.max(0.05, 0.2 + wave * 0.2)
+                    fillOpacity: 0.55 + wave * 0.4,
+                    opacity: Math.max(0.05, 0.22 + wave * 0.22)
                 });
             }
-        }, 90);
+        }, 80);
 
         const searchInput = document.getElementById('search-input');
         const searchResults = document.getElementById('search-results');
@@ -877,14 +877,12 @@
             map.closePopup();
             isAutoDrifting = false;
 
-            // Оставляем ваш атмосферный текст уведомления
-            toastEl.textContent = 'Разгони свет под пристанищем последней звезды! Lostandra!';
+            toastEl.textContent = '✨ Разгони свет под пристанищем последней звезды! Lostandra!';
             toastEl.classList.add('show');
 
             const center = map.getCenter();
             const bounds = map.getBounds();
             
-            // Вычисляем радиус большого круга, перекрывающего весь экран с запасом (никаких прямоугольников!)
             const halfW = (bounds.getEast() - bounds.getWest()) * 0.5;
             const halfH = (bounds.getNorth() - bounds.getSouth()) * 0.5;
             const maxCaptureRadius = Math.hypot(halfW, halfH) * 1.45;
@@ -896,16 +894,16 @@
                 const dLng = star.origLatLng.lng - center.lng;
                 const dist = Math.hypot(dLat, dLng);
 
-                // Отбираем по КРУГУ, а не по прямоугольнику экрана
                 if (dist <= maxCaptureRadius) {
-                    const normDist = dist / maxCaptureRadius; // 0 в центре, 1 на дальнем краю
+                    const normDist = dist / maxCaptureRadius;
                     vortexStars.push({
                         marker: star,
                         radius: dist,
                         angle: Math.atan2(dLat, dLng),
-                        // Ближние звёзды закручиваются сильнее и втягиваются быстрее (эффект водоворота)
                         spinAmount: Math.PI * (3.2 - normDist * 1.6),
-                        delayFactor: normDist * 0.25
+                        delayFactor: normDist * 0.25,
+                        // Добавляем небольшой случайный разброс по времени возврата для каждой звезды
+                        returnOffset: getPseudoRandom(dist * 17) * 0.35
                     });
                 } else {
                     star.setStyle({ fillOpacity: 0, opacity: 0 });
@@ -919,7 +917,6 @@
                 progress += 0.025;
 
                 vortexStars.forEach(item => {
-                    // Индивидуальный прогресс каждой звезды с учётом её удаления от центра
                     const localP = Math.max(0, Math.min(1, (progress - item.delayFactor) / (1 - item.delayFactor)));
                     const ease = localP * localP;
 
@@ -934,7 +931,7 @@
                 if (progress >= 1) {
                     clearInterval(collapseInterval);
 
-                    // 2. Вспышка сверхновой в центре и полное исчезновение всех звёзд
+                    // 2. Вспышка сверхновой и исчезновение звёзд
                     allStarsForTwinkle.forEach(star => {
                         star.setStyle({ fillOpacity: 0, opacity: 0 });
                         star.setLatLng(center);
@@ -948,9 +945,9 @@
                         supernovaEl.classList.add('fade-out');
                     }, 550);
 
-                    // 3. Пауза пустого ночного полотна (9 секунд)
+                    // 3. Пауза чистого космоса (9 секунд)
                     setTimeout(() => {
-                        toastEl.textContent = 'Освети тьму в потоке жемчужных слёз...';
+                        toastEl.textContent = '🌟 Звёзды возвращаются на небосвод...';
 
                         supernovaEl.classList.remove('fade-out');
                         supernovaEl.classList.add('burst');
@@ -959,13 +956,15 @@
                             supernovaEl.classList.add('fade-out');
                         }, 450);
 
-                        // 4. Обратный спиральный разлёт
+                        // 4. Обратный спиральный разлёт БЕЗ эффекта прямоугольника
                         let expandProgress = 0;
                         const expandInterval = setInterval(() => {
-                            expandProgress += 0.022;
+                            expandProgress += 0.02;
 
                             vortexStars.forEach(item => {
-                                const localP = Math.max(0, Math.min(1, (expandProgress - item.delayFactor * 0.6) / (1 - item.delayFactor * 0.6)));
+                                // Каждая звезда вылетает со своей небольшой задержкой
+                                const startDelay = item.returnOffset;
+                                const localP = Math.max(0, Math.min(1, (expandProgress - startDelay) / (1 - startDelay)));
                                 const easeOut = 1 - Math.pow(1 - localP, 3);
 
                                 const currentR = item.radius * easeOut;
@@ -975,16 +974,18 @@
                                 const lng = center.lng + currentR * Math.cos(currentTheta);
                                 item.marker.setLatLng([lat, lng]);
 
+                                // Прозрачность проявляется постепенно (easeIn), чтобы скрыть верхнюю и нижнюю границы холста
+                                const alphaEase = localP * localP;
                                 item.marker.setStyle({
-                                    fillOpacity: (item.marker.baseStyle ? item.marker.baseStyle.fillOpacity : 0.85) * easeOut,
-                                    opacity: (item.marker.baseStyle ? item.marker.baseStyle.opacity : 0.3) * easeOut
+                                    fillOpacity: (item.marker.baseStyle ? item.marker.baseStyle.fillOpacity : 0.85) * alphaEase,
+                                    opacity: (item.marker.baseStyle ? item.marker.baseStyle.opacity : 0.3) * alphaEase
                                 });
                             });
 
                             if (expandProgress >= 1) {
                                 clearInterval(expandInterval);
 
-                                // Возвращаем абсолютно все звёзды на свои законные орбиты
+                                // Плавно проявляем и возвращаем на места все звёзды
                                 allStarsForTwinkle.forEach(star => {
                                     star.setLatLng(star.origLatLng);
                                     if (star.baseStyle) star.setStyle(star.baseStyle);
