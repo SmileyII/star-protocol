@@ -1110,7 +1110,7 @@
             alpha: 0.15 + Math.random() * 0.35
         }));
 
-        const meteors = [];
+        const meteors = new Array();
 
         function spawnMeteor() {
             const scale = isMeteorShowerActive ? (0.9 + Math.random() * 1.7) : (0.85 + Math.random() * 0.35);
@@ -1122,25 +1122,22 @@
                 vx: (-7 - Math.random() * 5) * speedBoost,
                 vy: (3 + Math.random() * 2.5) * speedBoost,
                 len: (75 + Math.random() * 65) * scale,
-                width: 1.5 * scale, // Индивидуальная толщина хвоста
-                headSize: scale > 1.5 ? scale * 1.3 : 0, // Яркая голова у крупных метеоритов
+                width: 1.5 * scale,
+                headSize: scale > 1.5 ? scale * 1.3 : 0,
                 life: 1.0
             });
         }
 
         setInterval(() => {
-            if (!document.hidden && Math.random() > 0.3) {
-                spawnMeteor();
-            }
+            if (!document.hidden && Math.random() > 0.3) spawnMeteor();
         }, 4200);
 
         function animateAtmosphere() {
             requestAnimationFrame(animateAtmosphere);
             if (document.hidden) return;
 
-            // 1. Медленный авто-дрейф неба
-            if (isAutoDrifting && !isDraggingMap) {
-                map.panBy([0.35, 0], { animate: false });
+            if (isAutoDrifting && !isDraggingMap && !isLostandraActive) {
+                map.panBy(L.point(0.35, 0), { animate: false });
                 const center = map.getCenter();
                 if (center.lng > w * 2) {
                     let newLng = ((center.lng % w) + w) % w;
@@ -1150,7 +1147,6 @@
 
             fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
 
-            // 2. Космическая пыль (становится алой в кровавом режиме)
             dustParticles.forEach(p => {
                 p.x += p.vx;
                 p.y += p.vy;
@@ -1160,13 +1156,10 @@
 
                 fxCtx.beginPath();
                 fxCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-                fxCtx.fillStyle = isBloodMode
-                    ? 'rgba(248, 113, 113, ' + p.alpha + ')'
-                    : 'rgba(216, 180, 254, ' + p.alpha + ')';
+                fxCtx.fillStyle = isBloodMode ? 'rgba(248, 113, 113, ' + p.alpha + ')' : 'rgba(216, 180, 254, ' + p.alpha + ')';
                 fxCtx.fill();
             });
 
-            // 3. Падающие звёзды в исходной скорости
             for (let i = meteors.length - 1; i >= 0; i--) {
                 const m = meteors[i];
                 m.x += m.vx;
@@ -1200,7 +1193,6 @@
                 fxCtx.lineCap = 'round';
                 fxCtx.stroke();
 
-                // Рисуем яркое светящееся ядро на конце у крупных метеоров
                 if (m.headSize > 0) {
                     fxCtx.beginPath();
                     fxCtx.arc(m.x, m.y, m.headSize, 0, Math.PI * 2);
@@ -1210,8 +1202,22 @@
                     fxCtx.fill();
                 }
             }
+        }
         animateAtmosphere();
-        
+
+        window.addEventListener('resize', function() {
+            const newFitZoom = getMinFitZoom();
+            const currentZoom = map.getZoom();
+            const oldMinZoom = map.getMinZoom();
+
+            map.setMinZoom(newFitZoom);
+            map.setMaxZoom(newFitZoom + 2.5);
+
+            if (currentZoom <= oldMinZoom + 0.1) {
+                map.setZoom(newFitZoom, { animate: false });
+            }
+            map.invalidateSize();
+        });
     </script>
 </body>
 </html>
