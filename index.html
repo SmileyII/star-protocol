@@ -783,9 +783,8 @@
         setInterval(() => {
             if (isDraggingMap || document.hidden || allStarsForTwinkle.length === 0) return;
 
-            // Замедлили скорость волны в 3 раза — теперь звёзды дышат очень плавно
-            const time = Date.now() * 0.0008;
-            const batchSize = Math.ceil(allStarsForTwinkle.length / 6);
+            const time = Date.now() * 0.0012;
+            const batchSize = 80; // Маленькая порция — звёзды переливаются медленно и не рябят в глазах
 
             for (let i = 0; i < batchSize; i++) {
                 const star = allStarsForTwinkle[twinkleCursor];
@@ -793,12 +792,10 @@
 
                 if (!star || star.isHovered || star.isSwallowed || star.isPulled) continue;
 
-                // Мягкая синусоида (без резких скачков)
-                const wave = (Math.sin(time + star.twinklePhase) + 1) * 0.5; // плавно от 0 до 1
-
+                const wave = Math.sin(time + star.twinklePhase);
                 star.setStyle({
-                    fillOpacity: 0.25 + wave * 0.7, // Мягко притухает до 25% и плавно разгорается до 95%
-                    opacity: 0.05 + wave * 0.35     // Деликатное свечение ореола
+                    fillOpacity: 0.6 + wave * 0.35,
+                    opacity: Math.max(0.05, 0.2 + wave * 0.2)
                 });
             }
         }, 90);
