@@ -695,7 +695,8 @@
                     const starX = x + offset * w;
                     const startPos = L.latLng(y, starX);
                     const marker = L.circleMarker(startPos, currentStarStyle).addTo(map);
-                    marker.homeLatLng = L.latLng(y, starX); // Неизменяемый родной якорь звезды
+                    marker.homeLatLng = L.latLng(y, starX);
+                    marker.baseStyle = currentStarStyle;
                     marker.isHovered = false;
                     marker.isSwallowed = false;
                     marker.isPulled = false;
@@ -1101,7 +1102,8 @@
 
                     // При наведении на имя в списке сразу подсвечиваем звезду крестиком
                     div.addEventListener('mouseenter', () => {
-                        showHighlightStar(artist.y, artist.x);
+                        if (hoverHighlightStar) removeCrossMarkerSmoothly(hoverHighlightStar);
+                        hoverHighlightStar = createCrossMarker(artist.y, artist.x, artist.glowColor);
                     });
 
                     div.addEventListener('click', () => {
@@ -1174,7 +1176,7 @@
             alpha: 0.15 + Math.random() * 0.35
         }));
 
-        const meteors = new Array();
+        const meteors = [];
 
         function spawnMeteor() {
             const scale = isMeteorShowerActive ? (0.9 + Math.random() * 1.7) : (0.85 + Math.random() * 0.35);
@@ -1244,8 +1246,8 @@
                         star.lastTouchedTime = nowTime;
 
                         const cur = star.getLatLng();
-                        const nextLat = cur.lat + (bhLatLng.lat - currentPos.lat) * 0.18;
-                        const nextLng = cur.lng + (bhLatLng.lng - currentPos.lng) * 0.18;
+                        const nextLat = cur.lat + (bhLatLng.lat - cur.lat) * 0.18;
+                        const nextLng = cur.lng + (bhLatLng.lng - cur.lng) * 0.18;
                         star.setLatLng([nextLat, nextLng]);
 
                         if (distPx < swallowRadiusPx) {
@@ -1339,20 +1341,6 @@
             }
         }
         animateAtmosphere();
-
-        window.addEventListener('resize', function() {
-            const newFitZoom = getMinFitZoom();
-            const currentZoom = map.getZoom();
-            const oldMinZoom = map.getMinZoom();
-
-            map.setMinZoom(newFitZoom);
-            map.setMaxZoom(newFitZoom + 2.5);
-
-            if (currentZoom <= oldMinZoom + 0.1) {
-                map.setZoom(newFitZoom, { animate: false });
-            }
-            map.invalidateSize();
-        });
     </script>
 </body>
 </html>
