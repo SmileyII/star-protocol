@@ -488,7 +488,7 @@
 
         /* Эффект: Ледяной космос (glacirondo) */
         body.frost-cosmos #map {
-            filter: hue-rotate(175deg) saturate(1.15) brightness(1.15) contrast(1.18);
+            filter: hue-rotate(-35deg) saturate(1.6) brightness(1.12) contrast(1.15);
         }
 
         #frost-vignette {
@@ -1217,6 +1217,9 @@
         let isFirefliesActive = false;
         let firefliesTimer = null;
         let firefliesList = [];
+        let isPopupOpen = false;
+        map.on('popupopen', () => { isPopupOpen = true; });
+        map.on('popupclose', () => { isPopupOpen = false; });
 
         function activateFormnebulaEvent() {
             clearTimeout(firefliesTimer);
