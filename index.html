@@ -693,10 +693,13 @@
 
                 [-1, 0, 1].forEach(offset => {
                     const starX = x + offset * w;
-                    const marker = L.circleMarker(L.latLng(y, starX), currentStarStyle).addTo(map);
+                    const startPos = L.latLng(y, starX);
+                    const marker = L.circleMarker(startPos, currentStarStyle).addTo(map);
+                    marker.homeLatLng = L.latLng(y, starX); // Неизменяемый родной якорь звезды
                     marker.isHovered = false;
-                    marker.baseStyle = currentStarStyle;
-                    marker.twinklePhase = getPseudoRandom(index + offset) * Math.PI * 2;
+                    marker.isSwallowed = false;
+                    marker.isPulled = false;
+                    marker.lastTouchedTime = 0;
                     
                     marker.on('mouseover', function() {
                         if (isLostandraActive || this.isSwallowed) return;
@@ -1020,12 +1023,11 @@
 
         let isCursorBlackHoleActive = false;
         let cursorBhStartTime = 0;
-        const cursorBhDuration = 12000; // Общее время жизни дыры (12 секунд)
+        const cursorBhDuration = 12000;
         const cursorBhEl = document.getElementById('cursor-blackhole');
         let pointerX = window.innerWidth / 2;
         let pointerY = window.innerHeight / 2;
 
-        // Отслеживаем координаты мыши и пальца на экране
         window.addEventListener('mousemove', (e) => {
             pointerX = e.clientX;
             pointerY = e.clientY;
@@ -1050,36 +1052,6 @@
 
             toastEl.textContent = 'Аспект днотворной бездны! Blackyss!';
             toastEl.classList.add('show');
-        }
-
-        function restoreSwallowedStar(star, fromLatLng) {
-            if (star.isRestoring) return;
-            star.isRestoring = true;
-            star.isSwallowed = true;
-
-            const startPos = fromLatLng || star.getLatLng();
-            let p = 0;
-            const restoreTimer = setInterval(() => {
-                p += 0.04;
-                const ease = 1 - Math.pow(1 - p, 3);
-                const lat = startPos.lat + (star.origLatLng.lat - startPos.lat) * ease;
-                const lng = startPos.lng + (star.origLatLng.lng - startPos.lng) * ease;
-                
-                star.setLatLng([lat, lng]);
-                star.setStyle({
-                    fillOpacity: (star.baseStyle ? star.baseStyle.fillOpacity : 0.85) * Math.max(0.2, ease),
-                    opacity: (star.baseStyle ? star.baseStyle.opacity : 0.35) * Math.max(0.2, ease)
-                });
-
-                if (p >= 1) {
-                    clearInterval(restoreTimer);
-                    star.setLatLng(star.origLatLng);
-                    if (star.baseStyle) star.setStyle(star.baseStyle);
-                    star.isSwallowed = false;
-                    star.isRestoring = false;
-                    star.isPulled = false;
-                }
-            }, 30);
         }
 
         searchInput.addEventListener('input', function() {
@@ -1182,27 +1154,6 @@
             map.invalidateSize();
         });
 
-        let isAutoDrifting = true;
-        let isPopupOpen = false;
-
-        // Останавливаем авто-прокрутку, если человек трогает карту, открыл карточку или ищет автора
-        map.on('mousedown touchstart', () => { isAutoDrifting = false; });
-        map.on('popupopen', () => { isPopupOpen = true; isAutoDrifting = false; });
-        map.on('popupclose', () => { isPopupOpen = false; });
-        searchInput.addEventListener('focus', () => { isAutoDrifting = false; });
-
-        // Возвращаем плавный дрейф через 6 секунд бездействия (если карточка закрыта)
-        let idleTimer = null;
-        function resetIdleTimer() {
-            clearTimeout(idleTimer);
-            idleTimer = setTimeout(() => {
-                if (!isPopupOpen && document.activeElement !== searchInput) {
-                    isAutoDrifting = true;
-                }
-            }, 6000);
-        }
-        map.on('mouseup touchend wheel', resetIdleTimer);
-
         // Настройка 2D-холста для метеоров и космической пыли
         const fxCanvas = document.getElementById('fx-canvas');
         const fxCtx = fxCanvas.getContext('2d');
@@ -1250,32 +1201,24 @@
             requestAnimationFrame(animateAtmosphere);
             if (document.hidden) return;
 
-            if (isAutoDrifting && !isDraggingMap && !isLostandraActive) {
-                map.panBy(L.point(0.35, 0), { animate: false });
-                const center = map.getCenter();
-                if (center.lng > w * 2) {
-                    let newLng = ((center.lng % w) + w) % w;
-                    map.setView(L.latLng(center.lat, newLng), map.getZoom(), { animate: false });
-                }
-            }
-
             fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
 
             if (isCursorBlackHoleActive) {
-                const elapsed = Date.now() - cursorBhStartTime;
+                const nowTime = Date.now();
+
+            // 1. Управляем самой чёрной дырой на курсоре
+            let bhLatLng = null;
+            let captureRadiusPx = 0;
+            let swallowRadiusPx = 0;
+
+            if (isCursorBlackHoleActive) {
+                const elapsed = nowTime - cursorBhStartTime;
                 const remaining = cursorBhDuration - elapsed;
 
                 if (remaining <= 0) {
-                    // Дыра исчезла: плавно возвращаем на место все затронутые звёзды
                     isCursorBlackHoleActive = false;
                     cursorBhEl.style.display = 'none';
                     toastEl.classList.remove('show');
-
-                    allStarsForTwinkle.forEach(star => {
-                        if (star.isPulled || star.isSwallowed) {
-                            restoreSwallowedStar(star, star.getLatLng());
-                        }
-                    });
                 } else {
                     cursorBhEl.style.left = pointerX + 'px';
                     cursorBhEl.style.top = pointerY + 'px';
@@ -1288,34 +1231,65 @@
                     }
                     cursorBhEl.style.transform = 'scale(' + scale + ')';
 
-                    const bhLatLng = map.containerPointToLatLng(L.point(pointerX, pointerY));
-                    const captureRadiusPx = 135 * scale;
-
-                    allStarsForTwinkle.forEach(star => {
-                        if (star.isSwallowed || star.isRestoring) return;
-                        const starPoint = map.latLngToContainerPoint(star.getLatLng());
-                        const distPx = Math.hypot(starPoint.x - pointerX, starPoint.y - pointerY);
-
-                        if (distPx < captureRadiusPx) {
-                            star.isPulled = true; // Помечаем, что звезда сдвинута с орбиты
-                            const currentPos = star.getLatLng();
-                            const nextLat = currentPos.lat + (bhLatLng.lat - currentPos.lat) * 0.16;
-                            const nextLng = currentPos.lng + (bhLatLng.lng - currentPos.lng) * 0.16;
-                            star.setLatLng([nextLat, nextLng]);
-
-                            if (distPx < 22 * scale) {
-                                star.isSwallowed = true;
-                                star.setStyle({ fillOpacity: 0, opacity: 0 });
-                                const swallowPoint = L.latLng(bhLatLng.lat, bhLatLng.lng);
-
-                                setTimeout(() => {
-                                    restoreSwallowedStar(star, swallowPoint);
-                                }, 4000);
-                            }
-                        }
-                    });
+                    bhLatLng = map.containerPointToLatLng(L.point(pointerX, pointerY));
+                    captureRadiusPx = 140 * scale;
+                    swallowRadiusPx = 24 * scale;
                 }
             }
+
+            // 2. Единый цикл гравитации и возврата для всех затронутых звёзд
+            allStarsForTwinkle.forEach(star => {
+                // Если дыра активна — проверяем попадание в её радиус (втягиваем даже те, что уже начали возвращаться!)
+                if (isCursorBlackHoleActive && bhLatLng) {
+                    const currentStarPos = star.isSwallowed ? star.homeLatLng : star.getLatLng();
+                    const starPoint = map.latLngToContainerPoint(currentStarPos);
+                    const distPx = Math.hypot(starPoint.x - pointerX, starPoint.y - pointerY);
+
+                    if (!star.isSwallowed && distPx < captureRadiusPx) {
+                        star.isPulled = true;
+                        star.lastTouchedTime = nowTime;
+
+                        const cur = star.getLatLng();
+                        const nextLat = cur.lat + (bhLatLng.lat - cur.lat) * 0.18;
+                        const nextLng = cur.lng + (bhLatLng.lng - cur.lng) * 0.18;
+                        star.setLatLng([nextLat, nextLng]);
+
+                        if (distPx < swallowRadiusPx) {
+                            star.isSwallowed = true;
+                            star.setLatLng(bhLatLng);
+                            star.setStyle({ fillOpacity: 0, opacity: 0 });
+                        }
+                        return; // Звезда сейчас под действием дыры, возвращать рано
+                    }
+                }
+
+                // Если звезда была сдвинута или проглочена, и дыра её отпустила больше 3.5 сек назад — возвращаем домой!
+                if (star.isPulled || star.isSwallowed) {
+                    const waitDelay = star.isSwallowed ? 3500 : 800; // Сдвинутые возвращаются почти сразу, проглоченные — через 3.5 сек
+                    if (nowTime - star.lastTouchedTime > waitDelay) {
+                        const cur = star.getLatLng();
+                        const dLat = star.homeLatLng.lat - cur.lat;
+                        const dLng = star.homeLatLng.lng - cur.lng;
+
+                        // Если уже почти на месте — ставим точно в якорь и сбрасываем флаги
+                        if (Math.abs(dLat) < 0.5 && Math.abs(dLng) < 0.5) {
+                            star.setLatLng(star.homeLatLng);
+                            if (star.baseStyle) star.setStyle(star.baseStyle);
+                            star.isSwallowed = false;
+                            star.isPulled = false;
+                        } else {
+                            // Плавно летим обратно на родное место
+                            star.setLatLng([cur.lat + dLat * 0.08, cur.lng + dLng * 0.08]);
+                            if (star.isSwallowed) {
+                                star.setStyle({
+                                    fillOpacity: star.baseStyle ? star.baseStyle.fillOpacity : 0.85,
+                                    opacity: star.baseStyle ? star.baseStyle.opacity : 0.35
+                                });
+                            }
+                        }
+                    }
+                }
+            });
 
             dustParticles.forEach(p => {
                 p.x += p.vx;
