@@ -654,6 +654,7 @@
                     marker.twinklePhase = getPseudoRandom(index + offset) * Math.PI * 2;
                     
                     marker.on('mouseover', function() {
+                        if (isLostandraActive) return;
                         this.isHovered = true;
                         this.setStyle({ 
                             fillColor: '#ffffff', 
@@ -910,9 +911,13 @@
                 if (starsLayer) {
                     starsLayer.style.transition = 'none';
                     starsLayer.style.opacity = '0';
+                    starsLayer.style.pointerEvents = 'none'; // Отключаем реакцию на курсор, пока звёзд нет
+                }
+                if (hoverHighlightStar) {
+                    removeCrossMarkerSmoothly(hoverHighlightStar);
+                    hoverHighlightStar = null;
                 }
 
-                // Свет плавно рассеивается, открывая чистое ночное полотно без звёзд
                 lostandraFlashEl.classList.remove('active');
                 lostandraFlashEl.classList.add('fading');
             }, 450);
@@ -922,6 +927,7 @@
                 if (starsLayer) {
                     starsLayer.style.transition = 'opacity 2.2s ease-in-out';
                     starsLayer.style.opacity = '1';
+                    starsLayer.style.pointerEvents = 'auto'; // Возвращаем интерактивность звёздам
                 }
                 toastEl.classList.remove('show');
 
