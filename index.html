@@ -368,6 +368,37 @@
             opacity: 1;
             transform: translateX(-50%) translateY(0);
         }
+
+        #supernova-flash {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0);
+            width: 140px;
+            height: 140px;
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 9400;
+            opacity: 0;
+            background: radial-gradient(circle, 
+                #ffffff 0%, 
+                #e0e7ff 25%, 
+                #c084fc 55%, 
+                rgba(56, 189, 248, 0) 75%);
+            box-shadow: 0 0 60px 25px rgba(255, 255, 255, 0.9), 0 0 110px 45px rgba(192, 132, 252, 0.7);
+            transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.5s ease;
+        }
+
+        #supernova-flash.burst {
+            transform: translate(-50%, -50%) scale(1.8);
+            opacity: 1;
+        }
+
+        #supernova-flash.fade-out {
+            transform: translate(-50%, -50%) scale(0.1);
+            opacity: 0;
+            transition: transform 0.8s ease-in, opacity 0.8s ease-in;
+        }
         
     </style>
 </head>
@@ -398,6 +429,8 @@
     <div id="map"></div>
 
     <div id="event-toast"></div>
+
+    <div id="supernova-flash"></div>
     
     <div id="blackhole-easter-egg" title="Нажмите, чтобы закрыть">
         <div class="bh-accretion-disk"></div>
@@ -833,9 +866,10 @@
         }
 
         let isSingularityActive = false;
+        const supernovaEl = document.getElementById('supernova-flash');
 
         function activateLostandraEvent() {
-            if (isSingularityActive) return; // Защита от повторного запуска во время анимации
+            if (isSingularityActive) return;
             isSingularityActive = true;
 
             searchResults.style.display = 'none';
@@ -843,68 +877,99 @@
             map.closePopup();
             isAutoDrifting = false;
 
-            toastEl.textContent = 'Разгони свет под последним пристанищем последней звезды! Lostandra!';
+            toastEl.textContent = 'Разгони свет под пристанищем последней звезды! Lostandra!';
             toastEl.classList.add('show');
 
             const center = map.getCenter();
-            const viewBounds = map.getBounds().pad(0.3); // Берем видимый экран + небольшой запас
+            const viewBounds = map.getBounds().pad(0.35);
             const visibleStars = [];
 
-            // Отбираем звёзды в поле зрения для плавной анимации, а далекие просто скрываем
+            // Предварительно вычисляем полярные координаты (радиус и угол) для каждой звезды вокруг центра экрана
             allStarsForTwinkle.forEach(star => {
                 if (viewBounds.contains(star.origLatLng)) {
-                    visibleStars.push(star);
+                    const dLat = star.origLatLng.lat - center.lat;
+                    const dLng = star.origLatLng.lng - center.lng;
+                    visibleStars.push({
+                        marker: star,
+                        radius: Math.hypot(dLat, dLng),
+                        angle: Math.atan2(dLat, dLng)
+                    });
                 } else {
                     star.setStyle({ fillOpacity: 0, opacity: 0 });
                 }
             });
 
-            // 1. Фаза стягивания в одну точку (занимает ~1.8 секунды)
+            // 1. Фаза спирального стягивания к центру (~2.1 секунды)
             let progress = 0;
-            const collapseInterval = setInterval(() => {
-                progress += 0.035;
-                // Плавное ускорение к центру (easeInCubic)
-                const ease = progress * progress * progress;
+            const totalSpin = Math.PI * 2.5; // Угол закручивания спирали (1.25 полного оборота)
 
-                visibleStars.forEach(star => {
-                    const lat = star.origLatLng.lat + (center.lat - star.origLatLng.lat) * ease;
-                    const lng = star.origLatLng.lng + (center.lng - star.origLatLng.lng) * ease;
-                    star.setLatLng([lat, lng]);
+            const collapseInterval = setInterval(() => {
+                progress += 0.028;
+                const ease = progress * progress; // Плавное ускорение к центру
+
+                visibleStars.forEach(item => {
+                    const currentR = item.radius * (1 - ease);
+                    const currentTheta = item.angle + totalSpin * ease;
+
+                    const lat = center.lat + currentR * Math.sin(currentTheta);
+                    const lng = center.lng + currentR * Math.cos(currentTheta);
+                    item.marker.setLatLng([lat, lng]);
                 });
 
                 if (progress >= 1) {
                     clearInterval(collapseInterval);
 
-                    // 2. Фаза исчезновения: все звёзды гаснут в темноте
+                    // 2. Вспышка сверхновой в центре и полное исчезновение звёзд
                     allStarsForTwinkle.forEach(star => {
                         star.setStyle({ fillOpacity: 0, opacity: 0 });
                         star.setLatLng(center);
                     });
 
-                    // 3. Через 3.5 секунды пустого неба начинаем возвращение звёзд на свои места
+                    supernovaEl.classList.remove('fade-out');
+                    supernovaEl.classList.add('burst');
+
+                    // Через 0.5 сек сверхновая мягко схлопывается в ничто
+                    setTimeout(() => {
+                        supernovaEl.classList.remove('burst');
+                        supernovaEl.classList.add('fade-out');
+                    }, 500);
+
+                    // 3. Пауза чистого звёздного полотна без точек (9 секунд = 9000 мс)
                     setTimeout(() => {
                         toastEl.textContent = 'Освети тьму в потоке жемчужных слёз...';
 
+                        // Небольшая вспышка рождения перед разлётом
+                        supernovaEl.classList.remove('fade-out');
+                        supernovaEl.classList.add('burst');
+                        setTimeout(() => {
+                            supernovaEl.classList.remove('burst');
+                            supernovaEl.classList.add('fade-out');
+                        }, 400);
+
                         let expandProgress = 0;
                         const expandInterval = setInterval(() => {
-                            expandProgress += 0.03;
-                            // Плавное замедление при подлёте к родному месту (easeOutCubic)
+                            expandProgress += 0.025;
                             const easeOut = 1 - Math.pow(1 - expandProgress, 3);
 
-                            visibleStars.forEach(star => {
-                                const lat = center.lat + (star.origLatLng.lat - center.lat) * easeOut;
-                                const lng = center.lng + (star.origLatLng.lng - center.lng) * easeOut;
-                                star.setLatLng([lat, lng]);
-                                star.setStyle({
-                                    fillOpacity: (star.baseStyle ? star.baseStyle.fillOpacity : 0.85) * easeOut,
-                                    opacity: (star.baseStyle ? star.baseStyle.opacity : 0.3) * easeOut
+                            visibleStars.forEach(item => {
+                                const currentR = item.radius * easeOut;
+                                // Раскручиваем в обратную сторону, чтобы финиш совпал с исходным углом item.angle
+                                const currentTheta = item.angle + totalSpin * (1 - easeOut);
+
+                                const lat = center.lat + currentR * Math.sin(currentTheta);
+                                const lng = center.lng + currentR * Math.cos(currentTheta);
+                                item.marker.setLatLng([lat, lng]);
+
+                                item.marker.setStyle({
+                                    fillOpacity: (item.marker.baseStyle ? item.marker.baseStyle.fillOpacity : 0.85) * easeOut,
+                                    opacity: (item.marker.baseStyle ? item.marker.baseStyle.opacity : 0.3) * easeOut
                                 });
                             });
 
                             if (expandProgress >= 1) {
                                 clearInterval(expandInterval);
 
-                                // Возвращаем абсолютно все звёзды на точные координаты и включаем мерцание
+                                // Возвращаем все звёзды на точные орбиты и возобновляем мерцание
                                 allStarsForTwinkle.forEach(star => {
                                     star.setLatLng(star.origLatLng);
                                     if (star.baseStyle) star.setStyle(star.baseStyle);
@@ -915,7 +980,7 @@
                                 isAutoDrifting = true;
                             }
                         }, 30);
-                    }, 3500);
+                    }, 9000);
                 }
             }, 30);
         }
