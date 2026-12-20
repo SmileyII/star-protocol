@@ -736,8 +736,9 @@
         setInterval(() => {
             if (isDraggingMap || isSingularityActive || document.hidden || allStarsForTwinkle.length === 0) return;
 
-            const time = Date.now() * 0.004;
-            const batchSize = 100; // Обновляем по 100 звёзд за такт
+            const time = Date.now() * 0.0025;
+            // Обновляем 1/4 всех звёзд за каждый такт — полный цикл обновления занимает всего 0.3 сек
+            const batchSize = Math.ceil(allStarsForTwinkle.length / 4);
 
             for (let i = 0; i < batchSize; i++) {
                 const star = allStarsForTwinkle[twinkleCursor];
@@ -745,13 +746,16 @@
 
                 if (!star || star.isHovered) continue;
 
-                const wave = Math.sin(time + star.twinklePhase);
+                // Возводим синус в квадрат, чтобы звезда дольше оставалась приглушённой и плавно вспыхивала
+                const rawWave = (Math.sin(time + star.twinklePhase) + 1) * 0.5; // от 0 до 1
+                const pulse = rawWave * rawWave; // от 0 до 1 с плавным спадом
+
                 star.setStyle({
-                    fillOpacity: 0.55 + wave * 0.4,
-                    opacity: Math.max(0.05, 0.22 + wave * 0.22)
+                    fillOpacity: 0.08 + pulse * 0.92, // Угасает до 8% прозрачности и разгорается до 100%
+                    opacity: pulse * 0.45             // Внешнее свечение полностью тает при угасании
                 });
             }
-        }, 80);
+        }, 75);
 
         const searchInput = document.getElementById('search-input');
         const searchResults = document.getElementById('search-results');
