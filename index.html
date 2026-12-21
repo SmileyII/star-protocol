@@ -534,6 +534,15 @@
         body.chronos-cosmos #map {
             filter: grayscale(0.75) sepia(0.25) hue-rotate(180deg) brightness(0.85) contrast(1.15);
         }
+
+        body.velvet-cosmos #map {
+            filter: hue-rotate(45deg) saturate(1.85) brightness(0.92) contrast(1.15);
+        }
+
+        /* Эффект: Кровавые шипы (ironmaiden) */
+        body.maiden-cosmos #map {
+            filter: sepia(0.85) hue-rotate(310deg) saturate(3.5) brightness(0.65) contrast(1.3);
+        }
         
     </style>
 </head>
@@ -1817,6 +1826,182 @@
             }, chronosDuration);
         }
 
+        // 1. Шёлковые оковы (velvetbind — 22 сек)
+        let isVelvetActive = false;
+        let velvetStartTime = 0;
+        const velvetDuration = 22000;
+        let velvetPetals = [];
+
+        function activateVelvetbindEvent() {
+            searchResults.style.display = 'none';
+            searchInput.blur();
+            isVelvetActive = true;
+            velvetStartTime = Date.now();
+            velvetPetals = [];
+            document.body.classList.add('velvet-cosmos');
+
+            toastEl.textContent = 'Шёлковая дорога в саду мириады звёзд! Velvetoria!';
+            toastEl.classList.add('show');
+
+            setTimeout(() => {
+                if (Date.now() - velvetStartTime >= velvetDuration - 100) {
+                    isVelvetActive = false;
+                    velvetPetals = [];
+                    document.body.classList.remove('velvet-cosmos');
+                    toastEl.classList.remove('show');
+                }
+            }, velvetDuration);
+        }
+
+        // 2. Поцелуй суккуба со звуком сердцебиения (succubia — 20 сек)
+        let isSuccubiaActive = false;
+        let succubiaStartTime = 0;
+        const succubiaDuration = 20000;
+        let succubusKisses = [];
+        let heartbeatInterval = null;
+
+        function playHeartbeatSound() {
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                const ctx = new AudioCtx();
+                // Двойной удар сердца: «тук-тук»
+                [0, 0.22].forEach((delay, idx) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(idx === 0 ? 75 : 60, ctx.currentTime + delay);
+                    osc.frequency.exponentialRampToValueAtTime(30, ctx.currentTime + delay + 0.16);
+
+                    gain.gain.setValueAtTime(0.28, ctx.currentTime + delay);
+                    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + delay + 0.18);
+
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(ctx.currentTime + delay);
+                    osc.stop(ctx.currentTime + delay + 0.19);
+                });
+            } catch (e) {}
+        }
+
+        function activateSuccubiaEvent() {
+            clearInterval(heartbeatInterval);
+            searchResults.style.display = 'none';
+            searchInput.blur();
+            isSuccubiaActive = true;
+            succubiaStartTime = Date.now();
+            succubusKisses = [];
+
+            playHeartbeatSound();
+            heartbeatInterval = setInterval(() => {
+                if (isSuccubiaActive && !document.hidden) playHeartbeatSound();
+            }, 1300);
+
+            toastEl.textContent = 'Раскрепощённый след омывающий небесную длань! Hickeyiz!';
+            toastEl.classList.add('show');
+
+            setTimeout(() => {
+                if (Date.now() - succubiaStartTime >= succubiaDuration - 100) {
+                    isSuccubiaActive = false;
+                    succubusKisses = [];
+                    clearInterval(heartbeatInterval);
+                    toastEl.classList.remove('show');
+                }
+            }, succubiaDuration);
+        }
+
+        // 3. Кровавые шипы по периметру (ironmaiden — 20 сек)
+        let isIronMaidenActive = false;
+        let maidenStartTime = 0;
+        const maidenDuration = 20000;
+        let bloodDrops = [];
+
+        function activateIronmaidenEvent() {
+            searchResults.style.display = 'none';
+            searchInput.blur();
+            isIronMaidenActive = true;
+            maidenStartTime = Date.now();
+            bloodDrops = [];
+            document.body.classList.add('maiden-cosmos');
+
+            toastEl.textContent = 'Железные объятия испьют алый аперитив! Ironkters!';
+            toastEl.classList.add('show');
+
+            setTimeout(() => {
+                if (Date.now() - maidenStartTime >= maidenDuration - 100) {
+                    isIronMaidenActive = false;
+                    bloodDrops = [];
+                    document.body.classList.remove('maiden-cosmos');
+                    toastEl.classList.remove('show');
+                }
+            }, maidenDuration);
+        }
+
+        // 4. Гильотина Бездны (executio — 18 сек)
+        let isExecutioActive = false;
+        let executioStartTime = 0;
+        const executioDuration = 18000;
+        let guillotineSlashes = [];
+
+        function playBladeSlashSound() {
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                const ctx = new AudioCtx();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(950, ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(110, ctx.currentTime + 0.18);
+
+                gain.gain.setValueAtTime(0.22, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.19);
+
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start();
+                osc.stop(ctx.currentTime + 0.2);
+            } catch (e) {}
+        }
+
+        function activateExecutioEvent() {
+            searchResults.style.display = 'none';
+            searchInput.blur();
+            isExecutioActive = true;
+            executioStartTime = Date.now();
+            guillotineSlashes = [];
+
+            toastEl.textContent = 'Вознеси полумесяц гильотиной, что разрубает суть! Exectintrada!';
+            toastEl.classList.add('show');
+
+            setTimeout(() => {
+                if (Date.now() - executioStartTime >= executioDuration - 100) {
+                    isExecutioActive = false;
+                    guillotineSlashes = [];
+                    toastEl.classList.remove('show');
+                }
+            }, executioDuration);
+        }
+
+        // Единый обработчик кликов по небу для Succubia и Executio
+        map.on('click', (e) => {
+            const cx = e.originalEvent.clientX;
+            const cy = e.originalEvent.clientY;
+
+            if (isSuccubiaActive) {
+                succubusKisses.push({ x: cx, y: cy, createdAt: Date.now() });
+            }
+            if (isExecutioActive) {
+                playBladeSlashSound();
+                const sparks = Array.from({ length: 24 }, () => {
+                    const ang = Math.random() * Math.PI * 2;
+                    const spd = 2 + Math.random() * 6;
+                    return { x: cx, y: cy, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, life: 1.0 };
+                });
+                guillotineSlashes.push({ x: cx, y: cy, createdAt: Date.now(), sparks: sparks });
+            }
+        });
+
         searchInput.addEventListener('input', function() {
             const rawQuery = this.value;
             const code = rawQuery.trim().toLowerCase();
@@ -1852,17 +2037,18 @@
             if (code === 'asterisma') { activateAsterismaEvent(); return; }
             if (code === 'formnebula') { activateFormnebulaEvent(); return; }
             if (code === 'glacirondo') { activateGlacirondoEvent(); return; }
-
             if (code === 'odozava' || code === 'odazava') { activateOdazavaEvent(); return; }
             if (code === 'luminorus') { activateLuminorusEvent(); return; }
             if (code === 'tentrallia') { activateTentralliaEvent(); return; }
-
             if (code === 'soultrizz') { activateSoultrizzEvent(); return; }
             if (code === 'sigiltopia') { activateSigiltopiaEvent(); return; }
-
             if (code === 'eclipsia') { activateEclipsiaEvent(); return; }
             if (code === 'leviathor') { activateLeviathorEvent(); return; }
             if (code === 'chronosys') { activateChronosysEvent(); return; }
+            if (code === 'velvetoria!') { activateVelvetbindEvent(); return; }
+            if (code === 'hickeyiz') { activateSuccubiaEvent(); return; }
+            if (code === 'ironkters') { activateIronmaidenEvent(); return; }
+            if (code === 'exectintrada') { activateExecutioEvent(); return; }
 
             if (!rawQuery.trim()) { searchResults.style.display = 'none'; return; }
 
@@ -3229,6 +3415,257 @@ fxCtx.clip();
 
                 fxCtx.restore();
             }
+
+// ==========================================
+            // ОТРИСОВКА: VELVETBIND (ШЁЛКОВЫЕ ОКОВЫ)
+            // ==========================================
+            if (isVelvetActive) {
+                const now = Date.now();
+                const elapsed = now - velvetStartTime;
+                const remaining = velvetDuration - elapsed;
+                let alpha = 1;
+                if (elapsed < 1000) alpha = elapsed / 1000;
+                else if (remaining < 1500) alpha = Math.max(0, remaining / 1500);
+
+                // Определяем цель для лент: открытая карточка художника или курсор
+                let tx = pointerX;
+                let ty = pointerY;
+                const activePopupEl = document.querySelector('.leaflet-popup-content-wrapper');
+                if (isPopupOpen && activePopupEl) {
+                    const rect = activePopupEl.getBoundingClientRect();
+                    if (rect.width > 0) {
+                        tx = rect.left + rect.width / 2;
+                        ty = rect.top + rect.height / 2;
+                    }
+                }
+
+                // Розовые шёлковые лепестки в воздухе
+                if (Math.random() > 0.55) {
+                    velvetPetals.push({
+                        x: Math.random() * fxCanvas.width,
+                        y: -15,
+                        vx: (Math.random() - 0.5) * 1.2,
+                        vy: 0.9 + Math.random() * 1.1,
+                        rot: Math.random() * Math.PI * 2,
+                        life: 1.0
+                    });
+                }
+
+                fxCtx.save();
+                fxCtx.globalAlpha = alpha * 0.85;
+
+                // 4 шёлковые ленты из углов экрана тянутся к цели
+                const corners = [
+                    { x: 0, y: 0 },
+                    { x: fxCanvas.width, y: 0 },
+                    { x: 0, y: fxCanvas.height },
+                    { x: fxCanvas.width, y: fxCanvas.height }
+                ];
+
+                corners.forEach((c, idx) => {
+                    const wave1 = Math.sin(now * 0.003 + idx) * 85;
+                    const wave2 = Math.cos(now * 0.0025 + idx * 1.5) * 85;
+                    const cp1x = c.x + (tx - c.x) * 0.35 + wave1;
+                    const cp1y = c.y + (ty - c.y) * 0.35 - wave2;
+                    const cp2x = c.x + (tx - c.x) * 0.7 - wave2;
+                    const cp2y = c.y + (ty - c.y) * 0.7 + wave1;
+
+                    fxCtx.beginPath();
+                    fxCtx.moveTo(c.x, c.y);
+                    fxCtx.bezierCurveTo(cp1x, cp1y, cp2x, cp2y, tx, ty);
+                    fxCtx.strokeStyle = idx % 2 === 0 ? 'rgba(244, 114, 182, 0.65)' : 'rgba(192, 132, 252, 0.65)';
+                    fxCtx.lineWidth = 4.5;
+                    fxCtx.shadowColor = '#ec4899';
+                    fxCtx.shadowBlur = 14;
+                    fxCtx.stroke();
+                });
+
+                // Отрисовка лепестков
+                for (let i = velvetPetals.length - 1; i >= 0; i--) {
+                    const p = velvetPetals[i];
+                    p.x += p.vx + Math.sin(now * 0.003 + i) * 0.5;
+                    p.y += p.vy;
+                    p.rot += 0.04;
+                    if (p.y > fxCanvas.height + 20) { velvetPetals.splice(i, 1); continue; }
+
+                    fxCtx.save();
+                    fxCtx.translate(p.x, p.y);
+                    fxCtx.rotate(p.rot);
+                    fxCtx.fillStyle = 'rgba(251, 207, 232, 0.8)';
+                    fxCtx.beginPath();
+                    fxCtx.ellipse(0, 0, 5, 2.5, 0, 0, Math.PI * 2);
+                    fxCtx.fill();
+                    fxCtx.restore();
+                }
+                fxCtx.restore();
+            }
+
+            // ==========================================
+            // ОТРИСОВКА: SUCCUBIA (ПОЦЕЛУЙ СУККУБА И ПУЛЬС)
+            // ==========================================
+            if (isSuccubiaActive && succubusKisses.length > 0) {
+                const now = Date.now();
+                fxCtx.save();
+
+                for (let i = succubusKisses.length - 1; i >= 0; i--) {
+                    const k = succubusKisses[i];
+                    const age = now - k.createdAt;
+                    if (age > 6000) { succubusKisses.splice(i, 1); continue; }
+
+                    const kAlpha = age > 4500 ? (6000 - age) / 1500 : 1;
+                    // Пульсирующая волна сердцебиения каждые 1.3 сек
+                    const beatPhase = (age % 1300) / 1300;
+                    const ringR = 25 + beatPhase * 110;
+
+                    fxCtx.save();
+                    fxCtx.globalAlpha = kAlpha * (1 - beatPhase) * 0.7;
+                    fxCtx.strokeStyle = '#f43f5e';
+                    fxCtx.lineWidth = 2.5;
+                    fxCtx.beginPath();
+                    fxCtx.arc(k.x, k.y, ringR, 0, Math.PI * 2);
+                    fxCtx.stroke();
+                    fxCtx.restore();
+
+                    // Неоновый отпечаток губ в центре
+                    fxCtx.save();
+                    fxCtx.translate(k.x, k.y);
+                    fxCtx.globalAlpha = kAlpha * 0.9;
+                    fxCtx.fillStyle = '#fb7185';
+                    fxCtx.shadowColor = '#e11d48';
+                    fxCtx.shadowBlur = 16;
+
+                    // Верхняя губа
+                    fxCtx.beginPath();
+                    fxCtx.moveTo(-22, 0);
+                    fxCtx.quadraticCurveTo(-11, -14, 0, -6);
+                    fxCtx.quadraticCurveTo(11, -14, 22, 0);
+                    fxCtx.quadraticCurveTo(0, -3, -22, 0);
+                    fxCtx.fill();
+
+                    // Нижняя губа
+                    fxCtx.beginPath();
+                    fxCtx.moveTo(-20, 3);
+                    fxCtx.quadraticCurveTo(0, 18, 20, 3);
+                    fxCtx.quadraticCurveTo(0, 6, -20, 3);
+                    fxCtx.fill();
+                    fxCtx.restore();
+                }
+                fxCtx.restore();
+            }
+
+            // ==========================================
+            // ОТРИСОВКА: IRONMAIDEN (КРОВАВЫЕ ШИПЫ ПО КРАЯМ)
+            // ==========================================
+            if (isIronMaidenActive) {
+                const now = Date.now();
+                const elapsed = now - maidenStartTime;
+                const remaining = maidenDuration - elapsed;
+                let push = 1;
+                if (elapsed < 1200) push = elapsed / 1200;
+                else if (remaining < 1500) push = Math.max(0, remaining / 1500);
+
+                // Генерируем стекающие капли крови сверху
+                if (Math.random() > 0.75) {
+                    bloodDrops.push({
+                        x: Math.random() * fxCanvas.width,
+                        y: 0,
+                        vy: 1.5 + Math.random() * 2.5,
+                        len: 12 + Math.random() * 18,
+                        life: 1.0
+                    });
+                }
+
+                fxCtx.save();
+                fxCtx.globalAlpha = push * 0.92;
+                fxCtx.fillStyle = '#090205';
+                fxCtx.strokeStyle = '#dc2626';
+                fxCtx.lineWidth = 1.8;
+                fxCtx.shadowColor = '#991b1b';
+                fxCtx.shadowBlur = 12;
+
+                const spikeLen = 75 * push;
+                const step = 65;
+
+                // Верхние и нижние шипы
+                for (let x = 0; x <= fxCanvas.width + step; x += step) {
+                    const jitter = Math.sin(x * 0.1) * 18;
+                    // Сверху вниз
+                    fxCtx.beginPath();
+                    fxCtx.moveTo(x - 18, 0);
+                    fxCtx.lineTo(x, spikeLen + jitter);
+                    fxCtx.lineTo(x + 18, 0);
+                    fxCtx.fill();
+                    fxCtx.stroke();
+
+                    // Снизу вверх
+                    fxCtx.beginPath();
+                    fxCtx.moveTo(x - 18, fxCanvas.height);
+                    fxCtx.lineTo(x, fxCanvas.height - (spikeLen - jitter));
+                    fxCtx.lineTo(x + 18, fxCanvas.height);
+                    fxCtx.fill();
+                    fxCtx.stroke();
+                }
+
+                // Капли крови
+                for (let i = bloodDrops.length - 1; i >= 0; i--) {
+                    const bd = bloodDrops[i];
+                    bd.y += bd.vy;
+                    if (bd.y > fxCanvas.height) { bloodDrops.splice(i, 1); continue; }
+
+                    fxCtx.beginPath();
+                    fxCtx.moveTo(bd.x, bd.y);
+                    fxCtx.lineTo(bd.x, bd.y - bd.len);
+                    fxCtx.strokeStyle = 'rgba(220, 38, 38, 0.75)';
+                    fxCtx.lineWidth = 2.5;
+                    fxCtx.lineCap = 'round';
+                    fxCtx.stroke();
+                }
+                fxCtx.restore();
+            }
+
+            // ==========================================
+            // ОТРИСОВКА: EXECUTIO (ГИЛЬОТИНА БЕЗДНЫ)
+            // ==========================================
+            if (isExecutioActive && guillotineSlashes.length > 0) {
+                const now = Date.now();
+                fxCtx.save();
+
+                for (let i = guillotineSlashes.length - 1; i >= 0; i--) {
+                    const sl = guillotineSlashes[i];
+                    const age = now - sl.createdAt;
+                    if (age > 2200) { guillotineSlashes.splice(i, 1); continue; }
+
+                    const slashAlpha = 1 - age / 2200;
+
+                    // Яркий вертикальный разрез лезвия
+                    fxCtx.save();
+                    fxCtx.globalAlpha = slashAlpha;
+                    fxCtx.beginPath();
+                    fxCtx.moveTo(sl.x, 0);
+                    fxCtx.lineTo(sl.x, fxCanvas.height);
+                    fxCtx.strokeStyle = '#ffffff';
+                    fxCtx.lineWidth = 6 * slashAlpha;
+                    fxCtx.shadowColor = '#ef4444';
+                    fxCtx.shadowBlur = 24;
+                    fxCtx.stroke();
+                    fxCtx.restore();
+
+                    // Алые искры в точке удара
+                    sl.sparks.forEach(sp => {
+                        sp.x += sp.vx;
+                        sp.y += sp.vy;
+                        sp.vy += 0.15;
+                        sp.life -= 0.025;
+                        if (sp.life > 0) {
+                            fxCtx.beginPath();
+                            fxCtx.arc(sp.x, sp.y, 2.5, 0, Math.PI * 2);
+                            fxCtx.fillStyle = 'rgba(248, 113, 113, ' + sp.life + ')';
+                            fxCtx.fill();
+                        }
+                    });
+                }
+                fxCtx.restore();
+            } 
         }
         animateAtmosphere();
 
