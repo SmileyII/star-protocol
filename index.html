@@ -1714,6 +1714,8 @@
         const whaleDuration = 35000;
         let cosmicWhale = null;
         let whalePlankton = [];
+        let whaleConstellations = [];      // Созвездия, которые кит создаёт по пути
+        let lastWhaleConstellationTime = 0;
 
         function playWhaleSong() {
             try {
@@ -1752,7 +1754,9 @@
             isWhaleActive = true;
             whaleStartTime = Date.now();
             whalePlankton = [];
-
+            whaleConstellations = [];
+            lastWhaleConstellationTime = 0;
+            
             playWhaleSong();
 
             cosmicWhale = {
@@ -1968,7 +1972,7 @@
         }
 
         setInterval(() => {
-            if (!document.hidden && Math.random() > 0.3) spawnMeteor();
+            if (!document.hidden && !isTimeFrozen && Math.random() > 0.3) spawnMeteor();
         }, 4200);
 
         function animateAtmosphere() {
@@ -2958,7 +2962,7 @@ fxCtx.clip();
             }
 
             // ==========================================
-            // ОТРИСОВКА: LEVIATHOR (НЕБЕСНЫЙ КИТ)
+            // ОТРИСОВКА: LEVIATHOR (НЕБЕСНЫЙ КИТ-ТВОРЕЦ СОЗВЕЗДИЙ)
             // ==========================================
             if (isWhaleActive && cosmicWhale) {
                 const now = Date.now();
@@ -2973,12 +2977,44 @@ fxCtx.clip();
                 cosmicWhale.x += cosmicWhale.speed;
                 cosmicWhale.y = cosmicWhale.baseY + Math.sin(cosmicWhale.swimPhase) * 28;
 
-                // Периодически повторяем эхо кита в глубинах космоса
                 if (Math.floor(elapsed / 1000) === 16 && elapsed % 1000 < 25) {
                     playWhaleSong();
                 }
 
-                // Генерируем волну бирюзового планктона за китом
+                // 1. Раз в 1.4 секунды кит пробуждает новое созвездие сверху или снизу от себя
+                if (now - lastWhaleConstellationTime > 1400 && cosmicWhale.x > 60 && cosmicWhale.x < fxCanvas.width - 60) {
+                    lastWhaleConstellationTime = now;
+                    // Чередуем появление созвездий: то выше кита, то ниже
+                    const sideOffsetY = (whaleConstellations.length % 2 === 0 ? -1 : 1) * (110 + Math.random() * 80);
+                    const targetX = cosmicWhale.x - 40 + (Math.random() - 0.5) * 60;
+                    const targetY = cosmicWhale.y + sideOffsetY;
+
+                    // Ищем 4 ближайшие звезды художников к этой точке
+                    const nearbyStars = [];
+                    allStarsForTwinkle.forEach(star => {
+                        if (star.isSwallowed) return;
+                        const sPt = map.latLngToContainerPoint(star.getLatLng());
+                        const d = Math.hypot(sPt.x - targetX, sPt.y - targetY);
+                        if (d < 140) {
+                            nearbyStars.push({ star: star, dist: d });
+                        }
+                    });
+
+                    if (nearbyStars.length >= 3) {
+                        nearbyStars.sort((a, b) => a.dist - b.dist);
+                        const chosen = nearbyStars.slice(0, 4).map(item => item.star);
+                        // Сортируем по горизонтали, чтобы линии складывались в аккуратный узор
+                        chosen.sort((a, b) => a.getLatLng().lng - b.getLatLng().lng);
+
+                        whaleConstellations.push({
+                            stars: chosen,
+                            createdAt: now,
+                            lifeDuration: 6500 // Созвездие сияет 6.5 секунд и плавно тает
+                        });
+                    }
+                }
+
+                // Генерируем волну бирюзового планктона
                 if (Math.random() > 0.2) {
                     whalePlankton.push({
                         x: cosmicWhale.x - 130 + (Math.random() - 0.5) * 60,
@@ -2991,7 +3027,48 @@ fxCtx.clip();
                 }
 
                 fxCtx.save();
-                fxCtx.globalAlpha = whaleFade * 0.45; // Полупрозрачный призрачный гигант
+
+                // 2. Отрисовываем все созвездия, оставленные китом по пути
+                for (let c = whaleConstellations.length - 1; c >= 0; c--) {
+                    const wc = whaleConstellations[c];
+                    const cAge = now - wc.createdAt;
+                    if (cAge >= wc.lifeDuration) {
+                        whaleConstellations.splice(c, 1);
+                        continue;
+                    }
+
+                    // Плавное проявление за 0.8 сек и плавное угасание в последние 1.5 сек
+                    let cAlpha = 1;
+                    if (cAge < 800) cAlpha = cAge / 800;
+                    else if (wc.lifeDuration - cAge < 1500) cAlpha = (wc.lifeDuration - cAge) / 1500;
+
+                    fxCtx.save();
+                    fxCtx.globalAlpha = cAlpha * whaleFade * 0.85;
+                    fxCtx.strokeStyle = '#7dd3fc';
+                    fxCtx.lineWidth = 1.5;
+                    fxCtx.shadowColor = '#38bdf8';
+                    fxCtx.shadowBlur = 10;
+
+                    fxCtx.beginPath();
+                    wc.stars.forEach((st, idx) => {
+                        const pt = map.latLngToContainerPoint(st.getLatLng());
+                        if (idx === 0) fxCtx.moveTo(pt.x, pt.y);
+                        else fxCtx.lineTo(pt.x, pt.y);
+                    });
+                    fxCtx.stroke();
+
+                    // Светящиеся узлы на звёздах созвездия
+                    wc.stars.forEach(st => {
+                        const pt = map.latLngToContainerPoint(st.getLatLng());
+                        fxCtx.beginPath();
+                        fxCtx.arc(pt.x, pt.y, 3.5, 0, Math.PI * 2);
+                        fxCtx.fillStyle = '#ffffff';
+                        fxCtx.fill();
+                    });
+                    fxCtx.restore();
+                }
+
+                fxCtx.globalAlpha = whaleFade * 0.55; // Чуть более выразительный силуэт кита
 
                 // Отрисовка планктона
                 for (let i = whalePlankton.length - 1; i >= 0; i--) {
@@ -3007,15 +3084,15 @@ fxCtx.clip();
                     fxCtx.fill();
                 }
 
-                // Отрисовка силуэта Небесного Кита
+                // 3. Отрисовка силуэта Небесного Кита с более плотными плавниками
                 fxCtx.translate(cosmicWhale.x, cosmicWhale.y);
                 const bodyPitch = Math.cos(cosmicWhale.swimPhase) * 0.08;
                 fxCtx.rotate(bodyPitch);
 
                 const whaleGrad = fxCtx.createLinearGradient(-180, 0, 150, 0);
-                whaleGrad.addColorStop(0, 'rgba(56, 189, 248, 0.1)');
-                whaleGrad.addColorStop(0.5, 'rgba(129, 140, 248, 0.55)');
-                whaleGrad.addColorStop(1, 'rgba(224, 242, 254, 0.85)');
+                whaleGrad.addColorStop(0, 'rgba(56, 189, 248, 0.25)');
+                whaleGrad.addColorStop(0.5, 'rgba(129, 140, 248, 0.65)');
+                whaleGrad.addColorStop(1, 'rgba(224, 242, 254, 0.9)');
 
                 fxCtx.fillStyle = whaleGrad;
                 fxCtx.strokeStyle = '#bae6fd';
@@ -3023,19 +3100,21 @@ fxCtx.clip();
                 fxCtx.shadowColor = '#38bdf8';
                 fxCtx.shadowBlur = 22;
 
-                // Массивный обтекаемый корпус кита
+                // Корпус кита
                 fxCtx.beginPath();
-                fxCtx.moveTo(150, 5); // Нос
-                fxCtx.quadraticCurveTo(95, -52, -20, -38); // Спина
-                fxCtx.quadraticCurveTo(-110, -25, -165, -8); // Хвостовой стебель
+                fxCtx.moveTo(150, 5);
+                fxCtx.quadraticCurveTo(95, -52, -20, -38);
+                fxCtx.quadraticCurveTo(-110, -25, -165, -8);
                 fxCtx.lineTo(-165, 14);
-                fxCtx.quadraticCurveTo(-90, 38, 20, 48); // Брюхо
+                fxCtx.quadraticCurveTo(-90, 38, 20, 48);
                 fxCtx.quadraticCurveTo(110, 45, 150, 5);
                 fxCtx.closePath();
                 fxCtx.fill();
                 fxCtx.stroke();
 
-                // Изгибающийся хвостовой плавник
+                // Более плотный и светлый хвостовой плавник
+                fxCtx.save();
+                fxCtx.fillStyle = 'rgba(186, 230, 253, 0.85)';
                 const tailFlukeY = Math.sin(cosmicWhale.swimPhase - 1.2) * 26;
                 fxCtx.beginPath();
                 fxCtx.moveTo(-162, 2);
@@ -3043,17 +3122,20 @@ fxCtx.clip();
                 fxCtx.quadraticCurveTo(-190, 2 + tailFlukeY, -212, 42 + tailFlukeY);
                 fxCtx.quadraticCurveTo(-190, 22 + tailFlukeY, -162, 6);
                 fxCtx.fill();
+                fxCtx.stroke();
 
-                // Длинный грудной плавник
+                // Более плотный и чёткий грудной плавник
                 const finWave = Math.sin(cosmicWhale.swimPhase - 0.6) * 12;
                 fxCtx.beginPath();
                 fxCtx.moveTo(35, 32);
                 fxCtx.quadraticCurveTo(-10, 85 + finWave, -45, 95 + finWave);
                 fxCtx.quadraticCurveTo(-15, 65 + finWave, 10, 36);
                 fxCtx.fill();
+                fxCtx.stroke();
+                fxCtx.restore();
 
-                // Светящиеся полосы на брюхе (как у горбатого кита)
-                fxCtx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+                // Светящиеся полосы на брюхе
+                fxCtx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
                 fxCtx.lineWidth = 1.2;
                 for (let g = 0; g < 4; g++) {
                     fxCtx.beginPath();
