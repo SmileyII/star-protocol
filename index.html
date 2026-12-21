@@ -1306,7 +1306,7 @@
             }, 1250);
         });
 
-        // 1. Астральная трещина с глубиной слоёв (Odazava — 15 сек)
+        // 1. Большая диагональная астральная трещина (Odozava — 15 сек)
         let isRiftActive = false;
         let riftStartTime = 0;
         const riftDuration = 15000;
@@ -1320,20 +1320,33 @@
             riftStartTime = Date.now();
             riftParticles = [];
 
-            // Генерируем ломаную линию разлома по центру экрана
-            const cx = window.innerWidth / 2;
-            const cy = window.innerHeight / 2;
-            const span = Math.min(window.innerWidth * 0.42, 340);
-            const segments = 14;
+            const wScr = window.innerWidth;
+            const hScr = window.innerHeight;
+            // Задаём диагональ с левого нижнего сектора в правый верхний
+            const startX = wScr * 0.14;
+            const startY = hScr * 0.82;
+            const endX = wScr * 0.86;
+            const endY = hScr * 0.18;
+
+            const segments = 22;
             riftPoints = [];
 
             for (let i = 0; i <= segments; i++) {
                 const t = i / segments;
-                const x = cx - span + t * (span * 2);
-                // Края сходятся в ноль, центр имеет ломаный зигзаг
+                const baseX = startX + (endX - startX) * t;
+                const baseY = startY + (endY - startY) * t;
                 const envelope = Math.sin(t * Math.PI);
-                const jitter = (i === 0 || i === segments) ? 0 : (Math.sin(i * 4.7) * 28 + Math.cos(i * 2.3) * 18) * envelope;
-                riftPoints.push({ x: x, y: cy + jitter, envelope: envelope });
+
+                // Острые ломаные изломы поперёк диагонали (эффект треснувшего стекла)
+                const sharpZigzag = (i === 0 || i === segments)
+                    ? 0
+                    : ((i % 2 === 0 ? 1 : -1) * (18 + (i % 3) * 14) + Math.sin(i * 3.7) * 22) * envelope;
+
+                riftPoints.push({
+                    x: baseX - sharpZigzag * 0.6,
+                    y: baseY - sharpZigzag * 0.8,
+                    envelope: envelope
+                });
             }
 
             toastEl.textContent = 'Цепи грешника да разорвут цельное полотно! Odazava!';
@@ -1347,24 +1360,25 @@
             }, riftDuration);
         }
 
-        // 2. Вознесение китайских фонариков душ (Luminorus — 28 сек)
+        // 2. Небесные фонарики душ с мягкой физикой и плавным затуханием (Luminorus — 42 сек)
         let isLanternsActive = false;
-        let lanternsTimer = null;
+        let lanternsStartTime = 0;
+        const lanternsDuration = 42000; // Увеличенное время (42 секунды)
         let soulLanterns = [];
 
         function activateLuminorusEvent() {
-            clearTimeout(lanternsTimer);
             searchResults.style.display = 'none';
             searchInput.blur();
             isLanternsActive = true;
+            lanternsStartTime = Date.now();
 
-            soulLanterns = Array.from({ length: 32 }, (_, idx) => ({
+            soulLanterns = Array.from({ length: 34 }, (_, idx) => ({
                 x: Math.random() * window.innerWidth,
-                y: window.innerHeight + Math.random() * window.innerHeight * 0.8,
+                y: window.innerHeight + Math.random() * window.innerHeight * 0.9,
                 vx: 0,
-                vy: -0.7 - Math.random() * 0.9,
+                vy: -0.65 - Math.random() * 0.75,
                 swayPhase: Math.random() * Math.PI * 2,
-                swaySpeed: 0.015 + Math.random() * 0.02,
+                swaySpeed: 0.015 + Math.random() * 0.018,
                 scale: 0.65 + Math.random() * 0.65,
                 hue: idx % 3 === 0 ? '#bae6fd' : (idx % 3 === 1 ? '#e9d5ff' : '#fef08a')
             }));
@@ -1372,18 +1386,20 @@
             toastEl.textContent = 'Возрадится светоч из оков безмолвной тьмы! Luminorus!';
             toastEl.classList.add('show');
 
-            lanternsTimer = setTimeout(() => {
-                isLanternsActive = false;
-                soulLanterns = [];
-                toastEl.classList.remove('show');
-            }, 28000);
+            setTimeout(() => {
+                if (Date.now() - lanternsStartTime >= lanternsDuration - 100) {
+                    isLanternsActive = false;
+                    soulLanterns = [];
+                    toastEl.classList.remove('show');
+                }
+            }, lanternsDuration);
         }
 
-        // 3. Око Бездны с козьим зрачком, морганием и щупальцами (Tentrallia — 30 сек)
+        // 3. Око Бездны со щупальцами по кругу и реакцией на карточку художника (Tentrallia — 30 сек)
         let isAbyssEyeActive = false;
         let abyssEyeStartTime = 0;
         const abyssEyeDuration = 30000;
-        let eyeBlinkAmount = 0; // 0 = открыт, 1 = закрыт
+        let eyeBlinkAmount = 0;
         let nextBlinkTime = 0;
         let eyeTentacles = [];
 
@@ -1395,12 +1411,14 @@
             nextBlinkTime = abyssEyeStartTime + 3500;
             eyeBlinkAmount = 0;
 
-            // Создаём 8 щупалец, выходящих из-за пределов радужки
-            eyeTentacles = Array.from({ length: 8 }, (_, i) => ({
-                baseAngle: (i / 8) * Math.PI * 2 + 0.2,
-                length: 130 + (i % 3) * 35,
-                phase: i * 1.1,
-                speed: 0.035 + (i % 2) * 0.015
+            // Создаём 14 щупалец равномерно по всему кругу (360°) в 2 слоя глубины
+            eyeTentacles = Array.from({ length: 14 }, (_, i) => ({
+                baseAngle: (i / 14) * Math.PI * 2,
+                length: 145 + (i % 3) * 40,
+                thickness: i % 2 === 0 ? 11 : 7, // Чередуем толстые задние и тонкие передние
+                isBackLayer: i % 2 === 0,
+                phase: i * 0.9,
+                speed: 0.04 + (i % 3) * 0.012
             }));
 
             toastEl.textContent = 'Её очи бесподобная услада всем страждущим! Tentrallia!';
@@ -1450,7 +1468,7 @@
             if (code === 'formnebula') { activateFormnebulaEvent(); return; }
             if (code === 'glacirondo') { activateGlacirondoEvent(); return; }
 
-            if (code === 'odazava') { activateOdazavaEvent(); return; }
+            if (code === 'odozava' || code === 'odazava') { activateOdazavaEvent(); return; }
             if (code === 'luminorus') { activateLuminorusEvent(); return; }
             if (code === 'tentrallia') { activateTentralliaEvent(); return; }
 
@@ -1777,60 +1795,55 @@
             }
 
 // ==========================================
-            // ОТРИСОВКА: ODAZAVA (ТРЕЩИНА)
+            // ОТРИСОВКА: ODOZAVA (ДИАГОНАЛЬНАЯ ТРЕЩИНА)
             // ==========================================
             if (isRiftActive && riftPoints.length > 1) {
                 const elapsed = Date.now() - riftStartTime;
                 const remaining = riftDuration - elapsed;
-                // Плавное раскрытие в начале и схлопывание в конце
                 let openFactor = 1;
-                if (elapsed < 800) openFactor = elapsed / 800;
+                if (elapsed < 700) openFactor = elapsed / 700;
                 else if (remaining < 1000) openFactor = Math.max(0, remaining / 1000);
 
-                // Генерируем вылетающие из трещины рунные частицы
-                if (Math.random() > 0.35 && openFactor > 0.5) {
+                if (Math.random() > 0.25 && openFactor > 0.4) {
                     const randPt = riftPoints[Math.floor(Math.random() * (riftPoints.length - 2)) + 1];
                     riftParticles.push({
                         x: randPt.x,
                         y: randPt.y,
-                        vx: (Math.random() - 0.5) * 1.6,
-                        vy: (Math.random() - 0.5) * 2.2,
-                        size: 1.5 + Math.random() * 2,
+                        vx: (Math.random() - 0.5) * 2.0,
+                        vy: (Math.random() - 0.5) * 2.0,
+                        size: 1.5 + Math.random() * 2.2,
                         life: 1.0
                     });
                 }
 
                 fxCtx.save();
-                // Рисуем 3 слоя глубины трещины: внешний фиолетовый ореол, голубую кромку и чёрную бездну внутри
                 const layers = [
-                    { width: 34 * openFactor, color: 'rgba(168, 85, 247, 0.35)', blur: 18 },
-                    { width: 16 * openFactor, color: 'rgba(56, 189, 248, 0.85)', blur: 8 },
-                    { width: 7 * openFactor,  color: '#030308', blur: 0 }
+                    { width: 42 * openFactor, color: 'rgba(168, 85, 247, 0.35)', blur: 22 },
+                    { width: 20 * openFactor, color: 'rgba(56, 189, 248, 0.85)', blur: 10 },
+                    { width: 9 * openFactor,  color: '#030308', blur: 0 }
                 ];
 
                 layers.forEach(layer => {
                     fxCtx.beginPath();
                     riftPoints.forEach((pt, i) => {
-                        // Лёгкая вибрация разлома
-                        const wobble = Math.sin(Date.now() * 0.01 + i) * 1.5 * pt.envelope;
+                        const wobble = Math.sin(Date.now() * 0.012 + i * 1.7) * 1.8 * pt.envelope;
                         if (i === 0) fxCtx.moveTo(pt.x, pt.y);
-                        else fxCtx.lineTo(pt.x, pt.y + wobble);
+                        else fxCtx.lineTo(pt.x + wobble, pt.y - wobble);
                     });
                     fxCtx.strokeStyle = layer.color;
                     fxCtx.lineWidth = layer.width;
                     fxCtx.lineCap = 'round';
-                    fxCtx.lineJoin = 'round';
+                    fxCtx.lineJoin = 'miter'; // Острые углы излома трещины!
                     fxCtx.shadowColor = '#c084fc';
                     fxCtx.shadowBlur = layer.blur;
                     fxCtx.stroke();
                 });
 
-                // Рунные искры из глубины разлома
                 for (let i = riftParticles.length - 1; i >= 0; i--) {
                     const rp = riftParticles[i];
                     rp.x += rp.vx;
                     rp.y += rp.vy;
-                    rp.life -= 0.018;
+                    rp.life -= 0.016;
                     if (rp.life <= 0) { riftParticles.splice(i, 1); continue; }
 
                     fxCtx.beginPath();
@@ -1842,37 +1855,46 @@
             }
 
             // ==========================================
-            // ОТРИСОВКА: LUMINORUS (КИТАЙСКИЕ ФОНАРИКИ ДУШ)
+            // ОТРИСОВКА: LUMINORUS (МЯГКИЕ ФОНАРИКИ ДУШ)
             // ==========================================
             if (isLanternsActive && soulLanterns.length > 0) {
+                const elapsed = Date.now() - lanternsStartTime;
+                const remaining = lanternsDuration - elapsed;
+
+                // Плавное появление в начале и мягкое затухание в последние 3.5 секунды
+                let lanternAlpha = 1;
+                if (elapsed < 1500) lanternAlpha = elapsed / 1500;
+                else if (remaining < 3500) lanternAlpha = Math.max(0, remaining / 3500);
+
                 fxCtx.save();
+                fxCtx.globalAlpha = lanternAlpha;
+
                 soulLanterns.forEach(l => {
                     l.swayPhase += l.swaySpeed;
-                    // Реакция на курсор: мягко отталкиваются в стороны при приближении пальца/мыши
+
+                    // Ослабленное, деликатное обтекание курсора (в 4 раза мягче)
                     const dx = l.x - pointerX;
                     const dy = l.y - pointerY;
                     const dist = Math.hypot(dx, dy);
-                    if (dist < 110 && dist > 1) {
-                        const push = (110 - dist) * 0.015;
+                    if (dist < 95 && dist > 1) {
+                        const push = (95 - dist) * 0.0035;
                         l.vx += (dx / dist) * push;
-                        l.vy -= push * 0.4; // Ускоряют взлёт при касании
+                        l.vy -= push * 0.15;
                     }
 
-                    l.vx *= 0.92;
-                    l.x += l.vx + Math.sin(l.swayPhase) * 0.55;
+                    l.vx *= 0.94;
+                    l.x += l.vx + Math.sin(l.swayPhase) * 0.45;
                     l.y += l.vy;
 
-                    // Если фонарик улетел выше экрана — возвращаем вниз для непрерывного потока
-                    if (l.y < -50) {
+                    if (l.y < -50 && remaining > 4000) {
                         l.y = fxCanvas.height + 40;
                         l.x = Math.random() * fxCanvas.width;
-                        l.vy = -0.7 - Math.random() * 0.9;
+                        l.vy = -0.65 - Math.random() * 0.75;
                     }
 
                     const wL = 14 * l.scale;
                     const hL = 20 * l.scale;
 
-                    // Мягкое свечение вокруг фонарика
                     const glow = fxCtx.createRadialGradient(l.x, l.y, 1, l.x, l.y, hL * 1.4);
                     glow.addColorStop(0, l.hue);
                     glow.addColorStop(1, 'rgba(0,0,0,0)');
@@ -1881,13 +1903,11 @@
                     fxCtx.arc(l.x, l.y, hL * 1.4, 0, Math.PI * 2);
                     fxCtx.fill();
 
-                    // Корпус китайского фонарика (скруглённый трапециевидный силуэт)
                     fxCtx.fillStyle = 'rgba(255, 255, 255, 0.88)';
                     fxCtx.beginPath();
                     fxCtx.roundRect(l.x - wL / 2, l.y - hL / 2, wL, hL, 4 * l.scale);
                     fxCtx.fill();
 
-                    // Тёмный ободок снизу и огонёк внутри
                     fxCtx.fillStyle = '#1e1b4b';
                     fxCtx.fillRect(l.x - wL * 0.35, l.y + hL / 2 - 2, wL * 0.7, 2.5);
                 });
@@ -1895,7 +1915,7 @@
             }
 
             // ==========================================
-            // ОТРИСОВКА: TENTRALLIA (ОКО БЕЗДНЫ С ЩУПАЛЬЦАМИ)
+            // ОТРИСОВКА: TENTRALLIA (ОКО БЕЗДНЫ И ТЕНТАКЛИ)
             // ==========================================
             if (isAbyssEyeActive) {
                 const now = Date.now();
@@ -1906,9 +1926,8 @@
                 if (elapsed < 1000) eyeAlpha = elapsed / 1000;
                 else if (remaining < 1200) eyeAlpha = Math.max(0, remaining / 1200);
 
-                // Логика естественного моргания раз в 4-5 секунд
                 if (now > nextBlinkTime) {
-                    const blinkProgress = (now - nextBlinkTime) / 320; // Моргание длится 0.32 сек
+                    const blinkProgress = (now - nextBlinkTime) / 320;
                     if (blinkProgress <= 1) {
                         eyeBlinkAmount = Math.sin(blinkProgress * Math.PI);
                     } else {
@@ -1923,35 +1942,94 @@
                 const eyeRy = Math.max(2, 52 * (1 - eyeBlinkAmount));
 
                 fxCtx.save();
-                fxCtx.globalAlpha = eyeAlpha * 0.9;
+                fxCtx.globalAlpha = eyeAlpha * 0.92;
 
-                // 1. Щупальца, тянущиеся из-за глаза в сторону курсора
-                const angleToCursor = Math.atan2(pointerY - cy, pointerX - cx);
-                eyeTentacles.forEach(t => {
+                // Вспомогательная функция отрисовки объёмного многосегментного щупальца с сильным изгибом
+                function drawCurvedTentacle(ox, oy, baseAng, len, thick, phase, isDarkBack, pullToX, pullToY) {
+                    const segs = 12;
+                    let targetAng = baseAng;
+
+                    // Если курсор рядом — щупальце изгибается и тянется в его сторону
+                    if (pullToX !== null) {
+                        const distToTarget = Math.hypot(pullToX - ox, pullToY - oy);
+                        if (distToTarget < 280) {
+                            const angToTarget = Math.atan2(pullToY - oy, pullToX - ox);
+                            const diff = Math.atan2(Math.sin(angToTarget - baseAng), Math.cos(angToTarget - baseAng));
+                            const pullStrength = (1 - distToTarget / 280) * 0.75;
+                            targetAng = baseAng + diff * pullStrength;
+                        }
+                    }
+
+                    // Рисуем сегментами с уменьшением толщины к кончику для реалистичного объёма
+                    let prevX = ox;
+                    let prevY = oy;
+
+                    for (let s = 1; s <= segs; s++) {
+                        const t = s / segs;
+                        // Сильный S-образный изгиб щупальца
+                        const waveBend = Math.sin(phase - t * 4.5) * (t * 0.85);
+                        const curAng = targetAng + waveBend;
+                        const stepLen = len / segs;
+
+                        const nextX = prevX + Math.cos(curAng) * stepLen;
+                        const nextY = prevY + Math.sin(curAng) * stepLen;
+
+                        fxCtx.beginPath();
+                        fxCtx.moveTo(prevX, prevY);
+                        fxCtx.lineTo(nextX, nextY);
+                        fxCtx.lineWidth = Math.max(1.2, thick * (1 - t * 0.85));
+                        fxCtx.lineCap = 'round';
+                        fxCtx.strokeStyle = isDarkBack
+                            ? 'rgba(30, 27, 75, 0.85)'   // Тёмный глубокий индиго (задний план)
+                            : 'rgba(139, 92, 246, 0.75)'; // Светящийся фиолетовый (передний план)
+                        fxCtx.shadowColor = isDarkBack ? '#090919' : '#38bdf8';
+                        fxCtx.shadowBlur = isDarkBack ? 4 : 10;
+                        fxCtx.stroke();
+
+                        prevX = nextX;
+                        prevY = nextY;
+                    }
+                }
+
+                // 1. Рисуем 14 щупалец ПО ВСЕМУ КРУГУ вокруг глаза (сначала задний тёмный слой, потом передний)
+                eyeTentacles.sort((a, b) => (b.isBackLayer ? 1 : 0) - (a.isBackLayer ? 1 : 0)).forEach(t => {
                     t.phase += t.speed;
-                    // Плавно доворачиваем угол щупалец в сторону курсора
-                    const diff = Math.atan2(Math.sin(angleToCursor - t.baseAngle), Math.cos(angleToCursor - t.baseAngle));
-                    const activeAngle = t.baseAngle + diff * 0.45;
-
-                    const startX = cx + Math.cos(activeAngle) * 55;
-                    const startY = cy + Math.sin(activeAngle) * 35;
-                    const endX = cx + Math.cos(activeAngle) * t.length + Math.sin(t.phase) * 22;
-                    const endY = cy + Math.sin(activeAngle) * t.length + Math.cos(t.phase) * 22;
-                    const cpX = (startX + endX) / 2 + Math.cos(t.phase * 1.3) * 30;
-                    const cpY = (startY + endY) / 2 + Math.sin(t.phase * 1.3) * 30;
-
-                    fxCtx.beginPath();
-                    fxCtx.moveTo(startX, startY);
-                    fxCtx.quadraticCurveTo(cpX, cpY, endX, endY);
-                    fxCtx.strokeStyle = 'rgba(139, 92, 246, 0.65)';
-                    fxCtx.lineWidth = 6;
-                    fxCtx.lineCap = 'round';
-                    fxCtx.shadowColor = '#38bdf8';
-                    fxCtx.shadowBlur = 12;
-                    fxCtx.stroke();
+                    const startX = cx + Math.cos(t.baseAngle) * 58;
+                    const startY = cy + Math.sin(t.baseAngle) * 34;
+                    drawCurvedTentacle(startX, startY, t.baseAngle, t.length, t.thickness, t.phase, t.isBackLayer, pointerX, pointerY);
                 });
 
-                // 2. Форма миндалевидного глаза (маска-обрезка, чтобы зрачок не выходил за веки)
+                // 2. Если открыта карточка художника — вокруг её краёв тоже обвиваются 6 зловещих тентаклей!
+                const activePopupEl = document.querySelector('.leaflet-popup-content-wrapper');
+                let lookTargetX = pointerX;
+                let lookTargetY = pointerY;
+                
+                if (isPopupOpen && activePopupEl) {
+                    const rect = activePopupEl.getBoundingClientRect();
+                    if (rect.width > 0 && rect.height > 0) {
+                        const cardCx = rect.left + rect.width / 2;
+                        const cardCy = rect.top + rect.height / 2;
+                        lookTargetX = cardCx;
+                        lookTargetY = cardCy;
+
+                        // 6 тентаклей обвивают края карточки с артом
+                        const cardPoints = [
+                            { x: rect.left + 15, y: rect.top + 15, ang: -2.4 },
+                            { x: rect.right - 15, y: rect.top + 15, ang: -0.7 },
+                            { x: rect.left + 10, y: cardCy, ang: 3.1 },
+                            { x: rect.right - 10, y: cardCy, ang: 0 },
+                            { x: rect.left + 20, y: rect.bottom - 15, ang: 2.3 },
+                            { x: rect.right - 20, y: rect.bottom - 15, ang: 0.8 }
+                        ];
+
+                        cardPoints.forEach((cp, idx) => {
+                            const pWave = now * 0.004 + idx * 1.4;
+                            drawCurvedTentacle(cp.x, cp.y, cp.ang, 75, 7, pWave, idx % 2 === 0, null, null);
+                        });
+                    }
+                }
+
+                // 3. Миндалевидный глаз
                 fxCtx.beginPath();
                 fxCtx.moveTo(cx - eyeRx, cy);
                 fxCtx.quadraticCurveTo(cx, cy - eyeRy * 1.8, cx + eyeRx, cy);
@@ -1961,30 +2039,44 @@
                 fxCtx.fillStyle = '#090919';
                 fxCtx.fill();
                 fxCtx.lineWidth = 2.5;
-                fxCtx.strokeStyle = '#c084fc';
+                fxCtx.strokeStyle = isPopupOpen ? '#f43f5e' : '#c084fc'; // Рамка века краснеет при открытии карточки
                 fxCtx.stroke();
-                fxCtx.clip(); // Всё дальнейшее рисуется строго внутри открытого века!
+                fxCtx.clip();
 
-                // 3. Радужка, следящая за курсором
-                const lookDist = Math.min(28, Math.hypot(pointerX - cx, pointerY - cy) * 0.08);
-                const irisX = cx + Math.cos(angleToCursor) * lookDist;
-                const irisY = cy + Math.sin(angleToCursor) * lookDist * 0.6;
+                // 4. Радужка, следящая за курсором (или за открытой карточкой!)
+                const angleToTarget = Math.atan2(lookTargetY - cy, lookTargetX - cx);
+                const lookDist = Math.min(28, Math.hypot(lookTargetX - cx, lookTargetY - cy) * 0.08);
+                const irisX = cx + Math.cos(angleToTarget) * lookDist;
+                const irisY = cy + Math.sin(angleToTarget) * lookDist * 0.6;
 
                 const irisGrad = fxCtx.createRadialGradient(irisX, irisY, 5, irisX, irisY, 44);
-                irisGrad.addColorStop(0, '#bae6fd');
-                irisGrad.addColorStop(0.55, '#6366f1');
-                irisGrad.addColorStop(1, '#1e1b4b');
+                if (isPopupOpen) {
+                    // Зловещее багрово-фиолевое свечение радужки при открытой карточке!
+                    irisGrad.addColorStop(0, '#fecdd3');
+                    irisGrad.addColorStop(0.5, '#e11d48');
+                    irisGrad.addColorStop(1, '#31102f');
+                } else {
+                    irisGrad.addColorStop(0, '#bae6fd');
+                    irisGrad.addColorStop(0.55, '#6366f1');
+                    irisGrad.addColorStop(1, '#1e1b4b');
+                }
                 fxCtx.fillStyle = irisGrad;
                 fxCtx.beginPath();
                 fxCtx.arc(irisX, irisY, 44, 0, Math.PI * 2);
                 fxCtx.fill();
 
-                // 4. Горизонтальный прямоугольный КОЗИЙ зрачок
+                // 5. Горизонтальный козий зрачок со зловещим внутренним свечением при открытии карточки
+                fxCtx.save();
+                if (isPopupOpen) {
+                    fxCtx.shadowColor = '#ff2a5f';
+                    fxCtx.shadowBlur = 16 + Math.sin(now * 0.01) * 6;
+                }
                 fxCtx.fillStyle = '#020205';
                 fxCtx.beginPath();
                 fxCtx.roundRect(irisX - 24, irisY - 7, 48, 14, 5);
                 fxCtx.fill();
-                
+                fxCtx.restore();
+
                 // Блик на роговице
                 fxCtx.fillStyle = 'rgba(255, 255, 255, 0.8)';
                 fxCtx.beginPath();
