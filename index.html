@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-    <title>Портфолио-день: Звёздная панорама</title>
+    <title>Star-Protocol</title>
     <link rel="stylesheet" href="leaflet.css" />
     <style>
         html, body, #map {
@@ -1306,23 +1306,29 @@
             }, 1250);
         });
 
-        // 1. Большая диагональная астральная трещина (Odozava — 15 сек)
+        // 1. Интерактивный астральный разлом с рунической «Матрицей» (Odozava)
         let isRiftActive = false;
         let riftStartTime = 0;
-        const riftDuration = 15000;
+        let riftDuration = 15000;
         let riftPoints = [];
-        let riftParticles = [];
+        let riftRunes = [];
+        let riftClicks = 0;         // Счётчик нажатий на разлом (до 5 уровней расширения)
+        let isRiftOverload = false; // Флаг переполнения экрана рунами
+
+        const runeAlphabet = 'ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞᛟ✦✧◈❖';
 
         function activateOdazavaEvent() {
             searchResults.style.display = 'none';
             searchInput.blur();
             isRiftActive = true;
             riftStartTime = Date.now();
-            riftParticles = [];
+            riftDuration = 15000;
+            riftRunes = [];
+            riftClicks = 0;
+            isRiftOverload = false;
 
             const wScr = window.innerWidth;
             const hScr = window.innerHeight;
-            // Задаём диагональ с левого нижнего сектора в правый верхний
             const startX = wScr * 0.14;
             const startY = hScr * 0.82;
             const endX = wScr * 0.86;
@@ -1337,7 +1343,6 @@
                 const baseY = startY + (endY - startY) * t;
                 const envelope = Math.sin(t * Math.PI);
 
-                // Острые ломаные изломы поперёк диагонали (эффект треснувшего стекла)
                 const sharpZigzag = (i === 0 || i === segments)
                     ? 0
                     : ((i % 2 === 0 ? 1 : -1) * (18 + (i % 3) * 14) + Math.sin(i * 3.7) * 22) * envelope;
@@ -1351,14 +1356,77 @@
 
             toastEl.textContent = 'Цепи грешника да разорвут цельное полотно! Odazava!';
             toastEl.classList.add('show');
-
-            setTimeout(() => {
-                if (Date.now() - riftStartTime >= riftDuration - 100) {
-                    isRiftActive = false;
-                    toastEl.classList.remove('show');
-                }
-            }, riftDuration);
         }
+
+        // Отслеживаем клики по трещине Odozava
+        map.on('click', (e) => {
+            if (!isRiftActive || isRiftOverload || riftPoints.length < 2) return;
+
+            const clickX = e.originalEvent.clientX;
+            const clickY = e.originalEvent.clientY;
+
+            // Проверяем, попал ли клик рядом с линией разлома (в радиусе 80px)
+            let hitRift = false;
+            for (let i = 0; i < riftPoints.length; i++) {
+                if (Math.hypot(riftPoints[i].x - clickX, riftPoints[i].y - clickY) < 80) {
+                    hitRift = true;
+                    break;
+                }
+            }
+
+            if (hitRift) {
+                riftClicks++;
+                playCosmicClick(); // Звуковой отклик при расширении разлома
+                riftStartTime = Date.now(); // Продлеваем время жизни трещины при каждом клике
+
+                // Выбрасываем волну рун из точки клика
+                const burstCount = 15 + riftClicks * 12;
+                for (let b = 0; b < burstCount; b++) {
+                    const ang = Math.random() * Math.PI * 2;
+                    const spd = 1.5 + Math.random() * (3 + riftClicks);
+                    riftRunes.push({
+                        x: clickX,
+                        y: clickY,
+                        vx: Math.cos(ang) * spd,
+                        vy: Math.sin(ang) * spd + 1.2, // С лёгким падением вниз как в Матрице
+                        char: runeAlphabet[Math.floor(Math.random() * runeAlphabet.length)],
+                        size: 14 + Math.random() * 10,
+                        life: 1.0,
+                        decay: 0.008 + Math.random() * 0.006,
+                        color: Math.random() > 0.4 ? '#38bdf8' : '#d8b4fe'
+                    });
+                }
+
+                // На 5-м нажатии руны заполоняют весь экран как Матрица!
+                if (riftClicks >= 5) {
+                    isRiftOverload = true;
+                    toastEl.textContent = 'Граница разлома, что созидает вечную тюрьму!';
+
+                    // Заполняем весь экран каскадом падающих рунических символов
+                    for (let m = 0; m < 220; m++) {
+                        riftRunes.push({
+                            x: Math.random() * window.innerWidth,
+                            y: Math.random() * window.innerHeight - window.innerHeight * 0.3,
+                            vx: (Math.random() - 0.5) * 0.5,
+                            vy: 2.5 + Math.random() * 4.5, // Падают вниз потоком
+                            char: runeAlphabet[Math.floor(Math.random() * runeAlphabet.length)],
+                            size: 16 + Math.random() * 12,
+                            life: 1.4, // Живут дольше, чтобы на пару секунд закрыть весь экран
+                            decay: 0.0045 + Math.random() * 0.003,
+                            color: m % 3 === 0 ? '#ffffff' : (m % 2 === 0 ? '#38bdf8' : '#c084fc')
+                        });
+                    }
+
+                    // Через 4.5 секунды постепенного таяния рун событие завершается
+                    setTimeout(() => {
+                        isRiftActive = false;
+                        isRiftOverload = false;
+                        riftRunes = [];
+                        toastEl.classList.remove('show');
+                    }, 4800);
+                }
+            }
+        });
 
         // 2. Небесные фонарики душ с мягкой физикой и плавным затуханием (Luminorus — 42 сек)
         let isLanternsActive = false;
@@ -1395,27 +1463,84 @@
             }, lanternsDuration);
         }
 
-        // 3. Око Бездны со щупальцами по кругу и реакцией на карточку художника (Tentrallia — 30 сек)
+        // 3. Око Бездны с тёмной аурой, морганием и нагнетающим гулом (Tentrallia — 65 сек)
         let isAbyssEyeActive = false;
         let abyssEyeStartTime = 0;
-        const abyssEyeDuration = 30000;
+        const abyssEyeDuration = 65000; // 65 секунд
         let eyeBlinkAmount = 0;
         let nextBlinkTime = 0;
         let eyeTentacles = [];
+        let abyssAudioCtx = null;
+        let abyssOsc1 = null;
+        let abyssOsc2 = null;
+
+        function startAbyssDroneSound() {
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                abyssAudioCtx = new AudioCtx();
+
+                // Два низких расстроенных осциллятора создают глубокий нагнетающий гул бездны
+                abyssOsc1 = abyssAudioCtx.createOscillator();
+                abyssOsc2 = abyssAudioCtx.createOscillator();
+                const filter = abyssAudioCtx.createBiquadFilter();
+                const gain = abyssAudioCtx.createGain();
+
+                abyssOsc1.type = 'sawtooth';
+                abyssOsc2.type = 'triangle';
+                abyssOsc1.frequency.setValueAtTime(55, abyssAudioCtx.currentTime);  // Низкая нота Ля (55 Гц)
+                abyssOsc2.frequency.setValueAtTime(56.5, abyssAudioCtx.currentTime); // Лёгкое биение частот
+
+                filter.type = 'lowpass';
+                filter.frequency.setValueAtTime(140, abyssAudioCtx.currentTime); // Глухой мрачный тембр
+
+                // Плавное нарастание звука за 2.5 секунды (негромко, на фоне)
+                gain.gain.setValueAtTime(0.001, abyssAudioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.14, abyssAudioCtx.currentTime + 2.5);
+
+                // Плавное затухание звука в самом конце (на 63-й секунде)
+                gain.gain.setValueAtTime(0.14, abyssAudioCtx.currentTime + 62);
+                gain.gain.exponentialRampToValueAtTime(0.0001, abyssAudioCtx.currentTime + 65);
+
+                abyssOsc1.connect(filter);
+                abyssOsc2.connect(filter);
+                filter.connect(gain);
+                gain.connect(abyssAudioCtx.destination);
+
+                abyssOsc1.start();
+                abyssOsc2.start();
+            } catch (e) {}
+        }
+
+        function stopAbyssDroneSound() {
+            try {
+                if (abyssOsc1) abyssOsc1.stop();
+                if (abyssOsc2) abyssOsc2.stop();
+                if (abyssAudioCtx) abyssAudioCtx.close();
+            } catch (e) {}
+            abyssOsc1 = null;
+            abyssOsc2 = null;
+            abyssAudioCtx = null;
+        }
 
         function activateTentralliaEvent() {
             searchResults.style.display = 'none';
             searchInput.blur();
+
+            // Если событие уже запущено — перезапускаем звук
+            stopAbyssDroneSound();
+
             isAbyssEyeActive = true;
             abyssEyeStartTime = Date.now();
             nextBlinkTime = abyssEyeStartTime + 3500;
             eyeBlinkAmount = 0;
 
-            // Создаём 14 щупалец равномерно по всему кругу (360°) в 2 слоя глубины
+            startAbyssDroneSound();
+
             eyeTentacles = Array.from({ length: 14 }, (_, i) => ({
                 baseAngle: (i / 14) * Math.PI * 2,
                 length: 145 + (i % 3) * 40,
-                thickness: i % 2 === 0 ? 11 : 7, // Чередуем толстые задние и тонкие передние
+                thickness: i % 2 === 0 ? 11 : 7,
                 isBackLayer: i % 2 === 0,
                 phase: i * 0.9,
                 speed: 0.04 + (i % 3) * 0.012
@@ -1428,6 +1553,7 @@
                 if (Date.now() - abyssEyeStartTime >= abyssEyeDuration - 100) {
                     isAbyssEyeActive = false;
                     toastEl.classList.remove('show');
+                    stopAbyssDroneSound();
                 }
             }, abyssEyeDuration);
         }
@@ -1795,65 +1921,88 @@
             }
 
 // ==========================================
-            // ОТРИСОВКА: ODOZAVA (ДИАГОНАЛЬНАЯ ТРЕЩИНА)
+            // ОТРИСОВКА: ODOZAVA (РАСШИРЯЕМЫЙ РАЗЛОМ И РУНЫ)
             // ==========================================
             if (isRiftActive && riftPoints.length > 1) {
                 const elapsed = Date.now() - riftStartTime;
                 const remaining = riftDuration - elapsed;
-                let openFactor = 1;
-                if (elapsed < 700) openFactor = elapsed / 700;
-                else if (remaining < 1000) openFactor = Math.max(0, remaining / 1000);
 
-                if (Math.random() > 0.25 && openFactor > 0.4) {
-                    const randPt = riftPoints[Math.floor(Math.random() * (riftPoints.length - 2)) + 1];
-                    riftParticles.push({
-                        x: randPt.x,
-                        y: randPt.y,
-                        vx: (Math.random() - 0.5) * 2.0,
-                        vy: (Math.random() - 0.5) * 2.0,
-                        size: 1.5 + Math.random() * 2.2,
-                        life: 1.0
+                if (remaining <= 0 && !isRiftOverload) {
+                    isRiftActive = false;
+                    toastEl.classList.remove('show');
+                } else {
+                    let openFactor = 1;
+                    if (elapsed < 700) openFactor = elapsed / 700;
+                    else if (remaining < 1000 && !isRiftOverload) openFactor = Math.max(0, remaining / 1000);
+
+                    // Множитель ширины трещины растёт с каждым кликом (от 1.0 до 3.5)
+                    const widthBoost = 1 + riftClicks * 0.55;
+
+                    // Постоянный выход рун из трещины (интенсивность растёт с кликами)
+                    const spawnChance = Math.max(0.15, 0.75 - riftClicks * 0.14);
+                    if (Math.random() > spawnChance && openFactor > 0.4) {
+                        const randPt = riftPoints[Math.floor(Math.random() * (riftPoints.length - 2)) + 1];
+                        riftRunes.push({
+                            x: randPt.x,
+                            y: randPt.y,
+                            vx: (Math.random() - 0.5) * (1.8 + riftClicks * 0.4),
+                            vy: (Math.random() - 0.5) * 1.8 + 0.8,
+                            char: runeAlphabet[Math.floor(Math.random() * runeAlphabet.length)],
+                            size: 13 + Math.random() * 8,
+                            life: 1.0,
+                            decay: 0.012,
+                            color: Math.random() > 0.5 ? '#38bdf8' : '#e9d5ff'
+                        });
+                    }
+
+                    fxCtx.save();
+                    const layers = [
+                        { width: 42 * openFactor * widthBoost, color: 'rgba(168, 85, 247, 0.35)', blur: 22 },
+                        { width: 20 * openFactor * widthBoost, color: 'rgba(56, 189, 248, 0.85)', blur: 10 },
+                        { width: 9 * openFactor * widthBoost,  color: '#030308', blur: 0 }
+                    ];
+
+                    layers.forEach(layer => {
+                        fxCtx.beginPath();
+                        riftPoints.forEach((pt, i) => {
+                            const wobble = Math.sin(Date.now() * 0.012 + i * 1.7) * (1.8 + riftClicks * 0.6) * pt.envelope;
+                            if (i === 0) fxCtx.moveTo(pt.x, pt.y);
+                            else fxCtx.lineTo(pt.x + wobble, pt.y - wobble);
+                        });
+                        fxCtx.strokeStyle = layer.color;
+                        fxCtx.lineWidth = layer.width;
+                        fxCtx.lineCap = 'round';
+                        fxCtx.lineJoin = 'miter';
+                        fxCtx.shadowColor = '#c084fc';
+                        fxCtx.shadowBlur = layer.blur;
+                        fxCtx.stroke();
                     });
+
+                    // Отрисовка рунических символов
+                    fxCtx.textAlign = 'center';
+                    fxCtx.textBaseline = 'middle';
+                    for (let i = riftRunes.length - 1; i >= 0; i--) {
+                        const r = riftRunes[i];
+                        r.x += r.vx;
+                        r.y += r.vy;
+                        r.life -= r.decay;
+
+                        if (r.life <= 0) {
+                            riftRunes.splice(i, 1);
+                            continue;
+                        }
+
+                        fxCtx.font = 'bold ' + Math.round(r.size) + 'px monospace';
+                        fxCtx.fillStyle = r.color;
+                        fxCtx.globalAlpha = Math.min(1, r.life);
+                        fxCtx.shadowColor = r.color;
+                        fxCtx.shadowBlur = 8;
+                        fxCtx.fillText(r.char, r.x, r.y);
+                    }
+                    fxCtx.restore();
                 }
-
-                fxCtx.save();
-                const layers = [
-                    { width: 42 * openFactor, color: 'rgba(168, 85, 247, 0.35)', blur: 22 },
-                    { width: 20 * openFactor, color: 'rgba(56, 189, 248, 0.85)', blur: 10 },
-                    { width: 9 * openFactor,  color: '#030308', blur: 0 }
-                ];
-
-                layers.forEach(layer => {
-                    fxCtx.beginPath();
-                    riftPoints.forEach((pt, i) => {
-                        const wobble = Math.sin(Date.now() * 0.012 + i * 1.7) * 1.8 * pt.envelope;
-                        if (i === 0) fxCtx.moveTo(pt.x, pt.y);
-                        else fxCtx.lineTo(pt.x + wobble, pt.y - wobble);
-                    });
-                    fxCtx.strokeStyle = layer.color;
-                    fxCtx.lineWidth = layer.width;
-                    fxCtx.lineCap = 'round';
-                    fxCtx.lineJoin = 'miter'; // Острые углы излома трещины!
-                    fxCtx.shadowColor = '#c084fc';
-                    fxCtx.shadowBlur = layer.blur;
-                    fxCtx.stroke();
-                });
-
-                for (let i = riftParticles.length - 1; i >= 0; i--) {
-                    const rp = riftParticles[i];
-                    rp.x += rp.vx;
-                    rp.y += rp.vy;
-                    rp.life -= 0.016;
-                    if (rp.life <= 0) { riftParticles.splice(i, 1); continue; }
-
-                    fxCtx.beginPath();
-                    fxCtx.arc(rp.x, rp.y, rp.size, 0, Math.PI * 2);
-                    fxCtx.fillStyle = 'rgba(233, 213, 255, ' + rp.life + ')';
-                    fxCtx.fill();
-                }
-                fxCtx.restore();
             }
-
+            
             // ==========================================
             // ОТРИСОВКА: LUMINORUS (МЯГКИЕ ФОНАРИКИ ДУШ)
             // ==========================================
@@ -1915,7 +2064,7 @@
             }
 
             // ==========================================
-            // ОТРИСОВКА: TENTRALLIA (ОКО БЕЗДНЫ И ТЕНТАКЛИ)
+            // ОТРИСОВКА: TENTRALLIA (ЗЛОВЕЩЕЕ ОКО БЕЗДНЫ)
             // ==========================================
             if (isAbyssEyeActive) {
                 const now = Date.now();
@@ -1923,8 +2072,8 @@
                 const remaining = abyssEyeDuration - elapsed;
 
                 let eyeAlpha = 1;
-                if (elapsed < 1000) eyeAlpha = elapsed / 1000;
-                else if (remaining < 1200) eyeAlpha = Math.max(0, remaining / 1200);
+                if (elapsed < 1200) eyeAlpha = elapsed / 1200;
+                else if (remaining < 1800) eyeAlpha = Math.max(0, remaining / 1800);
 
                 if (now > nextBlinkTime) {
                     const blinkProgress = (now - nextBlinkTime) / 320;
@@ -1944,12 +2093,10 @@
                 fxCtx.save();
                 fxCtx.globalAlpha = eyeAlpha * 0.92;
 
-                // Вспомогательная функция отрисовки объёмного многосегментного щупальца с сильным изгибом
                 function drawCurvedTentacle(ox, oy, baseAng, len, thick, phase, isDarkBack, pullToX, pullToY) {
                     const segs = 12;
                     let targetAng = baseAng;
 
-                    // Если курсор рядом — щупальце изгибается и тянется в его сторону
                     if (pullToX !== null) {
                         const distToTarget = Math.hypot(pullToX - ox, pullToY - oy);
                         if (distToTarget < 280) {
@@ -1960,13 +2107,11 @@
                         }
                     }
 
-                    // Рисуем сегментами с уменьшением толщины к кончику для реалистичного объёма
                     let prevX = ox;
                     let prevY = oy;
 
                     for (let s = 1; s <= segs; s++) {
                         const t = s / segs;
-                        // Сильный S-образный изгиб щупальца
                         const waveBend = Math.sin(phase - t * 4.5) * (t * 0.85);
                         const curAng = targetAng + waveBend;
                         const stepLen = len / segs;
@@ -1980,8 +2125,8 @@
                         fxCtx.lineWidth = Math.max(1.2, thick * (1 - t * 0.85));
                         fxCtx.lineCap = 'round';
                         fxCtx.strokeStyle = isDarkBack
-                            ? 'rgba(30, 27, 75, 0.85)'   // Тёмный глубокий индиго (задний план)
-                            : 'rgba(139, 92, 246, 0.75)'; // Светящийся фиолетовый (передний план)
+                            ? 'rgba(30, 27, 75, 0.85)'
+                            : 'rgba(139, 92, 246, 0.75)';
                         fxCtx.shadowColor = isDarkBack ? '#090919' : '#38bdf8';
                         fxCtx.shadowBlur = isDarkBack ? 4 : 10;
                         fxCtx.stroke();
@@ -1991,7 +2136,7 @@
                     }
                 }
 
-                // 1. Рисуем 14 щупалец ПО ВСЕМУ КРУГУ вокруг глаза (сначала задний тёмный слой, потом передний)
+                // 1. 14 щупалец вокруг глаза
                 eyeTentacles.sort((a, b) => (b.isBackLayer ? 1 : 0) - (a.isBackLayer ? 1 : 0)).forEach(t => {
                     t.phase += t.speed;
                     const startX = cx + Math.cos(t.baseAngle) * 58;
@@ -1999,11 +2144,11 @@
                     drawCurvedTentacle(startX, startY, t.baseAngle, t.length, t.thickness, t.phase, t.isBackLayer, pointerX, pointerY);
                 });
 
-                // 2. Если открыта карточка художника — вокруг её краёв тоже обвиваются 6 зловещих тентаклей!
+                // 2. Тентакли вокруг открытой карточки художника
                 const activePopupEl = document.querySelector('.leaflet-popup-content-wrapper');
                 let lookTargetX = pointerX;
                 let lookTargetY = pointerY;
-                
+
                 if (isPopupOpen && activePopupEl) {
                     const rect = activePopupEl.getBoundingClientRect();
                     if (rect.width > 0 && rect.height > 0) {
@@ -2012,7 +2157,6 @@
                         lookTargetX = cardCx;
                         lookTargetY = cardCy;
 
-                        // 6 тентаклей обвивают края карточки с артом
                         const cardPoints = [
                             { x: rect.left + 15, y: rect.top + 15, ang: -2.4 },
                             { x: rect.right - 15, y: rect.top + 15, ang: -0.7 },
@@ -2029,51 +2173,50 @@
                     }
                 }
 
-                // 3. Миндалевидный глаз
+                // 3. Миндалевидный глаз (остаётся в глубоких фиолетово-синих тонах)
                 fxCtx.beginPath();
                 fxCtx.moveTo(cx - eyeRx, cy);
                 fxCtx.quadraticCurveTo(cx, cy - eyeRy * 1.8, cx + eyeRx, cy);
                 fxCtx.quadraticCurveTo(cx, cy + eyeRy * 1.8, cx - eyeRx, cy);
                 fxCtx.closePath();
 
-                fxCtx.fillStyle = '#090919';
+                fxCtx.fillStyle = '#050510';
                 fxCtx.fill();
                 fxCtx.lineWidth = 2.5;
-                fxCtx.strokeStyle = isPopupOpen ? '#f43f5e' : '#c084fc'; // Рамка века краснеет при открытии карточки
+                fxCtx.strokeStyle = '#a855f7';
                 fxCtx.stroke();
-                fxCtx.clip();
+fxCtx.clip();
 
-                // 4. Радужка, следящая за курсором (или за открытой карточкой!)
+                // 4. Радужка с тёмной зловещей аурой по краям
                 const angleToTarget = Math.atan2(lookTargetY - cy, lookTargetX - cx);
                 const lookDist = Math.min(28, Math.hypot(lookTargetX - cx, lookTargetY - cy) * 0.08);
                 const irisX = cx + Math.cos(angleToTarget) * lookDist;
                 const irisY = cy + Math.sin(angleToTarget) * lookDist * 0.6;
 
-                const irisGrad = fxCtx.createRadialGradient(irisX, irisY, 5, irisX, irisY, 44);
-                if (isPopupOpen) {
-                    // Зловещее багрово-фиолевое свечение радужки при открытой карточке!
-                    irisGrad.addColorStop(0, '#fecdd3');
-                    irisGrad.addColorStop(0.5, '#e11d48');
-                    irisGrad.addColorStop(1, '#31102f');
-                } else {
-                    irisGrad.addColorStop(0, '#bae6fd');
-                    irisGrad.addColorStop(0.55, '#6366f1');
-                    irisGrad.addColorStop(1, '#1e1b4b');
-                }
+                const irisGrad = fxCtx.createRadialGradient(irisX, irisY, 6, irisX, irisY, 45);
+                irisGrad.addColorStop(0, '#e0f2fe');   // Светлый ледяной центр
+                irisGrad.addColorStop(0.45, '#4f46e5'); // Глубокий индиго
+                irisGrad.addColorStop(0.8, '#1e1b4b');  // Тёмный край радужки
+                irisGrad.addColorStop(1, '#020206');    // Почти чёрная тень вокруг радужки
+
+                fxCtx.save();
+                // Тёмное поглощающее свечение вокруг радужки (усиливается при открытой карточке)
+                fxCtx.shadowColor = '#000000';
+                fxCtx.shadowBlur = isPopupOpen ? 28 : 16;
                 fxCtx.fillStyle = irisGrad;
                 fxCtx.beginPath();
-                fxCtx.arc(irisX, irisY, 44, 0, Math.PI * 2);
+                fxCtx.arc(irisX, irisY, 45, 0, Math.PI * 2);
                 fxCtx.fill();
+                fxCtx.restore();
 
-                // 5. Горизонтальный козий зрачок со зловещим внутренним свечением при открытии карточки
+                // 5. Козий зрачок с мягкими округлыми краями («медаль») и тёмной пульсирующей аурой
                 fxCtx.save();
-                if (isPopupOpen) {
-                    fxCtx.shadowColor = '#ff2a5f';
-                    fxCtx.shadowBlur = 16 + Math.sin(now * 0.01) * 6;
-                }
+                fxCtx.shadowColor = '#000000';
+                fxCtx.shadowBlur = isPopupOpen ? 22 + Math.sin(now * 0.008) * 6 : 12;
                 fxCtx.fillStyle = '#020205';
                 fxCtx.beginPath();
-                fxCtx.roundRect(irisX - 24, irisY - 7, 48, 14, 5);
+                // Вытянутый овал / капсула с полностью скруглёнными краями
+                fxCtx.roundRect(irisX - 24, irisY - 8, 48, 16, 8);
                 fxCtx.fill();
                 fxCtx.restore();
 
