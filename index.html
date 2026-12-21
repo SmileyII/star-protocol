@@ -526,6 +526,14 @@
                 width: calc(100vw - 70px);
             }
         }
+
+        body.eclipse-cosmos #map {
+            filter: brightness(0.45) contrast(1.35) saturate(1.2);
+        }
+
+        body.chronos-cosmos #map {
+            filter: grayscale(0.75) sepia(0.25) hue-rotate(180deg) brightness(0.85) contrast(1.15);
+        }
         
     </style>
 </head>
@@ -887,7 +895,8 @@
         map.on('dragend', () => { isDraggingMap = false; });
 
         setInterval(() => {
-            if (isDraggingMap || document.hidden || allStarsForTwinkle.length === 0) return;
+            if (isDraggingMap || isEclipseActive || isTimeFrozen || document.hidden || allStarsForTwinkle.length === 0) return;
+
 
             const time = Date.now() * 0.0012;
             const batchSize = 80; // Маленькая порция — звёзды переливаются медленно и не рябят в глазах
@@ -1660,6 +1669,150 @@
             toastEl.textContent = 'Обрыв бездонных сводов, смывший небеса! Sigiltopia!';
         });
 
+        // 1. Астральное затмение (Eclipsia — 18 сек)
+        let isEclipseActive = false;
+        let eclipseStartTime = 0;
+        const eclipseDuration = 18000;
+
+        function activateEclipsiaEvent() {
+            searchResults.style.display = 'none';
+            searchInput.blur();
+            isEclipseActive = true;
+            eclipseStartTime = Date.now();
+            document.body.classList.add('eclipse-cosmos');
+
+            // Все звёзды на экране разгораются в полную силу в темноте затмения
+            allStarsForTwinkle.forEach(star => {
+                if (star.isSwallowed) return;
+                star.setStyle({
+                    radius: (star.baseStyle ? star.baseStyle.radius : 2.5) * 1.65,
+                    fillOpacity: 1,
+                    opacity: 0.9,
+                    weight: 6
+                });
+            });
+
+            toastEl.textContent = 'Воссияй же корона астральной глубины! Eclipsia!';
+            toastEl.classList.add('show');
+
+            setTimeout(() => {
+                if (Date.now() - eclipseStartTime >= eclipseDuration - 100) {
+                    isEclipseActive = false;
+                    document.body.classList.remove('eclipse-cosmos');
+                    toastEl.classList.remove('show');
+                    // Возвращаем звёзды в обычный размер
+                    allStarsForTwinkle.forEach(star => {
+                        if (!star.isSwallowed && star.baseStyle) star.setStyle(star.baseStyle);
+                    });
+                }
+            }, eclipseDuration);
+        }
+
+        // 2. Небесный кит с глубоким зовом из космоса (Leviathor — 35 сек)
+        let isWhaleActive = false;
+        let whaleStartTime = 0;
+        const whaleDuration = 35000;
+        let cosmicWhale = null;
+        let whalePlankton = [];
+
+        function playWhaleSong() {
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                const ctx = new AudioCtx();
+                const osc = ctx.createOscillator();
+                const filter = ctx.createBiquadFilter();
+                const gain = ctx.createGain();
+
+                // Протяжный мелодичный зов кита с плавным понижением тона
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(320, ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(140, ctx.currentTime + 2.8);
+                osc.frequency.exponentialRampToValueAtTime(190, ctx.currentTime + 4.2);
+
+                filter.type = 'lowpass';
+                filter.frequency.setValueAtTime(450, ctx.currentTime);
+
+                gain.gain.setValueAtTime(0.001, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.18, ctx.currentTime + 0.8);
+                gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 4.5);
+
+                osc.connect(filter);
+                filter.connect(gain);
+                gain.connect(ctx.destination);
+
+                osc.start();
+                osc.stop(ctx.currentTime + 4.6);
+            } catch (e) {}
+        }
+
+        function activateLeviathorEvent() {
+            searchResults.style.display = 'none';
+            searchInput.blur();
+            isWhaleActive = true;
+            whaleStartTime = Date.now();
+            whalePlankton = [];
+
+            playWhaleSong();
+
+            cosmicWhale = {
+                x: -360,
+                y: window.innerHeight * 0.45,
+                baseY: window.innerHeight * 0.45,
+                speed: 1.45,
+                swimPhase: 0
+            };
+
+            toastEl.textContent = 'Дюны космического полотна встрепенуться! Leviathor!';
+            toastEl.classList.add('show');
+
+            setTimeout(() => {
+                if (Date.now() - whaleStartTime >= whaleDuration - 100) {
+                    isWhaleActive = false;
+                    cosmicWhale = null;
+                    whalePlankton = [];
+                    toastEl.classList.remove('show');
+                }
+            }, whaleDuration);
+        }
+
+        // 3. Хроносфера / Остановка времени (Chronosys — 20 сек)
+        let isTimeFrozen = false;
+        let chronosStartTime = 0;
+        const chronosDuration = 20000;
+
+        function activateChronosysEvent() {
+            searchResults.style.display = 'none';
+            searchInput.blur();
+            isTimeFrozen = true;
+            chronosStartTime = Date.now();
+            document.body.classList.add('chronos-cosmos');
+
+            // Сразу добавляем 6 метеоров в небо, чтобы было что заморозить в полёте!
+            for (let i = 0; i < 6; i++) {
+                spawnMeteor();
+                // Разбрасываем их по центру экрана, чтобы они красиво застыли в воздухе
+                const m = meteors[meteors.length - 1];
+                if (m) {
+                    m.x = window.innerWidth * (0.2 + Math.random() * 0.6);
+                    m.y = window.innerHeight * (0.15 + Math.random() * 0.5);
+                    m.life = 0.95;
+                }
+            }
+
+            playCosmicClick();
+            toastEl.textContent = 'Осязаемый отблеск истинного пространства! Chronosys!';
+            toastEl.classList.add('show');
+
+            setTimeout(() => {
+                if (Date.now() - chronosStartTime >= chronosDuration - 100) {
+                    isTimeFrozen = false;
+                    document.body.classList.remove('chronos-cosmos');
+                    toastEl.classList.remove('show');
+                }
+            }, chronosDuration);
+        }
+
         searchInput.addEventListener('input', function() {
             const rawQuery = this.value;
             const code = rawQuery.trim().toLowerCase();
@@ -1702,6 +1855,10 @@
 
             if (code === 'soultrizz') { activateSoultrizzEvent(); return; }
             if (code === 'sigiltopia') { activateSigiltopiaEvent(); return; }
+
+            if (code === 'eclipsia') { activateEclipsiaEvent(); return; }
+            if (code === 'leviathor') { activateLeviathorEvent(); return; }
+            if (code === 'chronosys') { activateChronosysEvent(); return; }
 
             if (!rawQuery.trim()) { searchResults.style.display = 'none'; return; }
 
@@ -1901,23 +2058,43 @@
             });
 
             dustParticles.forEach(p => {
-                p.x += p.vx;
-                p.y += p.vy;
-                if (p.x < 0) p.x = fxCanvas.width;
-                if (p.y < 0) p.y = fxCanvas.height;
-                if (p.y > fxCanvas.height) p.y = 0;
+                const distToCursor = Math.hypot(p.x - pointerX, p.y - pointerY);
+                const thawed = !isTimeFrozen || distToCursor < 110;
+
+                if (thawed) {
+                    if (isTimeFrozen && distToCursor < 110) {
+                        // Отталкиваем оттаявшую пылинку курсором
+                        const ang = Math.atan2(p.y - pointerY, p.x - pointerX);
+                        p.x += Math.cos(ang) * 2.5;
+                        p.y += Math.sin(ang) * 2.5;
+                    } else {
+                        p.x += p.vx;
+                        p.y += p.vy;
+                    }
+                    if (p.x < 0) p.x = fxCanvas.width;
+                    if (p.y < 0) p.y = fxCanvas.height;
+                    if (p.y > fxCanvas.height) p.y = 0;
+                }
 
                 fxCtx.beginPath();
                 fxCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-                fxCtx.fillStyle = isBloodMode ? 'rgba(248, 113, 113, ' + p.alpha + ')' : 'rgba(216, 180, 254, ' + p.alpha + ')';
+                fxCtx.fillStyle = isBloodMode
+                    ? 'rgba(248, 113, 113, ' + p.alpha + ')'
+                    : (isTimeFrozen ? 'rgba(226, 232, 240, ' + (p.alpha + 0.2) + ')' : 'rgba(216, 180, 254, ' + p.alpha + ')');
                 fxCtx.fill();
             });
 
+            // Падающие звёзды (застывают в полёте при Хроносфере!)
             for (let i = meteors.length - 1; i >= 0; i--) {
                 const m = meteors[i];
-                m.x += m.vx;
-                m.y += m.vy;
-                m.life -= 0.022;
+                const distToCursor = Math.hypot(m.x - pointerX, m.y - pointerY);
+                const thawed = !isTimeFrozen || distToCursor < 120;
+
+                if (thawed) {
+                    m.x += m.vx;
+                    m.y += m.vy;
+                    m.life -= 0.022;
+                }
 
                 if (m.life <= 0) {
                     meteors.splice(i, 1);
@@ -2731,6 +2908,244 @@ fxCtx.clip();
                         flashCrossOnStar(randomStar, 1400);
                     }
                 }
+            }
+
+// ==========================================
+            // ОТРИСОВКА: ECLIPSIA (АСТРАЛЬНОЕ ЗАТМЕНИЕ)
+            // ==========================================
+            if (isEclipseActive) {
+                const now = Date.now();
+                const elapsed = now - eclipseStartTime;
+                const remaining = eclipseDuration - elapsed;
+
+                let alpha = 1;
+                if (elapsed < 1500) alpha = elapsed / 1500;
+                else if (remaining < 1800) alpha = Math.max(0, remaining / 1800);
+
+                // Луна медленно наползает на центр светила в первые 4 секунды
+                const alignProgress = Math.min(1, elapsed / 4000);
+                const sunX = fxCanvas.width * 0.5;
+                const sunY = fxCanvas.height * 0.28;
+                const moonX = sunX - 110 * (1 - alignProgress);
+                const moonY = sunY - 40 * (1 - alignProgress);
+                const radius = 68;
+
+                fxCtx.save();
+                fxCtx.globalAlpha = alpha;
+
+                // Ослепительная серебристо-фиолетовая корона затмения
+                const coronaPulse = 1 + Math.sin(now * 0.004) * 0.06;
+                const corona = fxCtx.createRadialGradient(sunX, sunY, radius * 0.85, sunX, sunY, radius * 2.6 * coronaPulse);
+                corona.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
+                corona.addColorStop(0.25, 'rgba(192, 132, 252, 0.65)');
+                corona.addColorStop(0.55, 'rgba(56, 189, 248, 0.25)');
+                corona.addColorStop(1, 'rgba(0, 0, 0, 0)');
+
+                fxCtx.fillStyle = corona;
+                fxCtx.beginPath();
+                fxCtx.arc(sunX, sunY, radius * 2.6 * coronaPulse, 0, Math.PI * 2);
+                fxCtx.fill();
+
+                // Тёмный диск Луны, перекрывающий свет
+                fxCtx.fillStyle = '#04040a';
+                fxCtx.shadowColor = '#e9d5ff';
+                fxCtx.shadowBlur = 18;
+                fxCtx.beginPath();
+                fxCtx.arc(moonX, moonY, radius, 0, Math.PI * 2);
+                fxCtx.fill();
+
+                fxCtx.restore();
+            }
+
+            // ==========================================
+            // ОТРИСОВКА: LEVIATHOR (НЕБЕСНЫЙ КИТ)
+            // ==========================================
+            if (isWhaleActive && cosmicWhale) {
+                const now = Date.now();
+                const elapsed = now - whaleStartTime;
+                const remaining = whaleDuration - elapsed;
+
+                let whaleFade = 1;
+                if (elapsed < 2000) whaleFade = elapsed / 2000;
+                else if (remaining < 2500) whaleFade = Math.max(0, remaining / 2500);
+
+                cosmicWhale.swimPhase += 0.035;
+                cosmicWhale.x += cosmicWhale.speed;
+                cosmicWhale.y = cosmicWhale.baseY + Math.sin(cosmicWhale.swimPhase) * 28;
+
+                // Периодически повторяем эхо кита в глубинах космоса
+                if (Math.floor(elapsed / 1000) === 16 && elapsed % 1000 < 25) {
+                    playWhaleSong();
+                }
+
+                // Генерируем волну бирюзового планктона за китом
+                if (Math.random() > 0.2) {
+                    whalePlankton.push({
+                        x: cosmicWhale.x - 130 + (Math.random() - 0.5) * 60,
+                        y: cosmicWhale.y + (Math.random() - 0.5) * 55,
+                        vx: -0.3 - Math.random() * 0.4,
+                        vy: (Math.random() - 0.5) * 0.4,
+                        size: 1.5 + Math.random() * 2.8,
+                        life: 1.0
+                    });
+                }
+
+                fxCtx.save();
+                fxCtx.globalAlpha = whaleFade * 0.45; // Полупрозрачный призрачный гигант
+
+                // Отрисовка планктона
+                for (let i = whalePlankton.length - 1; i >= 0; i--) {
+                    const wp = whalePlankton[i];
+                    wp.x += wp.vx;
+                    wp.y += wp.vy;
+                    wp.life -= 0.008;
+                    if (wp.life <= 0) { whalePlankton.splice(i, 1); continue; }
+
+                    fxCtx.beginPath();
+                    fxCtx.arc(wp.x, wp.y, wp.size, 0, Math.PI * 2);
+                    fxCtx.fillStyle = 'rgba(56, 189, 248, ' + wp.life + ')';
+                    fxCtx.fill();
+                }
+
+                // Отрисовка силуэта Небесного Кита
+                fxCtx.translate(cosmicWhale.x, cosmicWhale.y);
+                const bodyPitch = Math.cos(cosmicWhale.swimPhase) * 0.08;
+                fxCtx.rotate(bodyPitch);
+
+                const whaleGrad = fxCtx.createLinearGradient(-180, 0, 150, 0);
+                whaleGrad.addColorStop(0, 'rgba(56, 189, 248, 0.1)');
+                whaleGrad.addColorStop(0.5, 'rgba(129, 140, 248, 0.55)');
+                whaleGrad.addColorStop(1, 'rgba(224, 242, 254, 0.85)');
+
+                fxCtx.fillStyle = whaleGrad;
+                fxCtx.strokeStyle = '#bae6fd';
+                fxCtx.lineWidth = 1.8;
+                fxCtx.shadowColor = '#38bdf8';
+                fxCtx.shadowBlur = 22;
+
+                // Массивный обтекаемый корпус кита
+                fxCtx.beginPath();
+                fxCtx.moveTo(150, 5); // Нос
+                fxCtx.quadraticCurveTo(95, -52, -20, -38); // Спина
+                fxCtx.quadraticCurveTo(-110, -25, -165, -8); // Хвостовой стебель
+                fxCtx.lineTo(-165, 14);
+                fxCtx.quadraticCurveTo(-90, 38, 20, 48); // Брюхо
+                fxCtx.quadraticCurveTo(110, 45, 150, 5);
+                fxCtx.closePath();
+                fxCtx.fill();
+                fxCtx.stroke();
+
+                // Изгибающийся хвостовой плавник
+                const tailFlukeY = Math.sin(cosmicWhale.swimPhase - 1.2) * 26;
+                fxCtx.beginPath();
+                fxCtx.moveTo(-162, 2);
+                fxCtx.quadraticCurveTo(-195, -28 + tailFlukeY, -215, -38 + tailFlukeY);
+                fxCtx.quadraticCurveTo(-190, 2 + tailFlukeY, -212, 42 + tailFlukeY);
+                fxCtx.quadraticCurveTo(-190, 22 + tailFlukeY, -162, 6);
+                fxCtx.fill();
+
+                // Длинный грудной плавник
+                const finWave = Math.sin(cosmicWhale.swimPhase - 0.6) * 12;
+                fxCtx.beginPath();
+                fxCtx.moveTo(35, 32);
+                fxCtx.quadraticCurveTo(-10, 85 + finWave, -45, 95 + finWave);
+                fxCtx.quadraticCurveTo(-15, 65 + finWave, 10, 36);
+                fxCtx.fill();
+
+                // Светящиеся полосы на брюхе (как у горбатого кита)
+                fxCtx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+                fxCtx.lineWidth = 1.2;
+                for (let g = 0; g < 4; g++) {
+                    fxCtx.beginPath();
+                    fxCtx.moveTo(115 - g * 10, 22 + g * 5);
+                    fxCtx.quadraticCurveTo(40, 38 + g * 4, -25, 28 + g * 3);
+                    fxCtx.stroke();
+                }
+
+                fxCtx.restore();
+            }
+
+            // ==========================================
+            // ОТРИСОВКА: CHRONOSYS (АСТРОНОМИЧЕСКИЕ ЧАСЫ)
+            // ==========================================
+            if (isTimeFrozen) {
+                const now = Date.now();
+                const elapsed = now - chronosStartTime;
+                const remaining = chronosDuration - elapsed;
+
+                let clockAlpha = 0.42;
+                if (elapsed < 1000) clockAlpha *= elapsed / 1000;
+                else if (remaining < 1500) clockAlpha *= Math.max(0, remaining / 1500);
+
+                const cx = fxCanvas.width / 2;
+                const cy = fxCanvas.height / 2;
+                const clockR = Math.min(fxCanvas.width, fxCanvas.height) * 0.36;
+
+                fxCtx.save();
+                fxCtx.translate(cx, cy);
+                fxCtx.globalAlpha = clockAlpha;
+                fxCtx.strokeStyle = '#bae6fd';
+                fxCtx.fillStyle = '#e0f2fe';
+                fxCtx.shadowColor = '#38bdf8';
+                fxCtx.shadowBlur = 15;
+
+                // Внешние ободы циферблата
+                fxCtx.lineWidth = 2;
+                fxCtx.beginPath();
+                fxCtx.arc(0, 0, clockR, 0, Math.PI * 2);
+                fxCtx.stroke();
+
+                fxCtx.lineWidth = 1;
+                fxCtx.beginPath();
+                fxCtx.arc(0, 0, clockR * 0.84, 0, Math.PI * 2);
+                fxCtx.stroke();
+
+                // 12 римских цифр по кругу
+                const numerals = ['XII', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'];
+                fxCtx.font = 'bold ' + Math.round(clockR * 0.085) + 'px serif';
+                fxCtx.textAlign = 'center';
+                fxCtx.textBaseline = 'middle';
+
+                numerals.forEach((num, idx) => {
+                    const ang = (idx / 12) * Math.PI * 2 - Math.PI / 2;
+                    const nx = Math.cos(ang) * (clockR * 0.92);
+                    const ny = Math.sin(ang) * (clockR * 0.92);
+                    fxCtx.save();
+                    fxCtx.translate(nx, ny);
+                    fxCtx.rotate(ang + Math.PI / 2);
+                    fxCtx.fillText(num, 0, 0);
+                    fxCtx.restore();
+                });
+
+                // Вращающиеся внутренние шестерёнки (единственное, что тикает внутри застывшего мира)
+                const tickStep = Math.floor(now / 1000) * (Math.PI / 30); // Тикающий шаг раз в секунду!
+                fxCtx.save();
+                fxCtx.rotate(tickStep);
+                fxCtx.lineWidth = 1.5;
+                for (let t = 0; t < 24; t++) {
+                    const a = (t / 24) * Math.PI * 2;
+                    fxCtx.beginPath();
+                    fxCtx.moveTo(Math.cos(a) * (clockR * 0.45), Math.sin(a) * (clockR * 0.45));
+                    fxCtx.lineTo(Math.cos(a) * (clockR * 0.54), Math.sin(a) * (clockR * 0.54));
+                    fxCtx.stroke();
+                }
+                fxCtx.restore();
+
+                // Стрелки часов, замершие в одном положении
+                fxCtx.lineWidth = 3.5;
+                fxCtx.lineCap = 'round';
+                fxCtx.beginPath();
+                fxCtx.moveTo(0, 0);
+                fxCtx.lineTo(Math.cos(-0.6) * (clockR * 0.52), Math.sin(-0.6) * (clockR * 0.52));
+                fxCtx.stroke();
+
+                fxCtx.lineWidth = 2;
+                fxCtx.beginPath();
+                fxCtx.moveTo(0, 0);
+                fxCtx.lineTo(Math.cos(-2.1) * (clockR * 0.74), Math.sin(-2.1) * (clockR * 0.74));
+                fxCtx.stroke();
+
+                fxCtx.restore();
             }
         }
         animateAtmosphere();
