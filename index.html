@@ -854,6 +854,8 @@
             });
         }
 
+        window.skyBrightnessMap = null; // Сохраняем карту туманностей для духов Soultrizz
+
         const bgAnalyzerImg = new Image();
         bgAnalyzerImg.src = 'panorama_bg.jpg';
         bgAnalyzerImg.onload = function() {
@@ -866,6 +868,10 @@
                 const ctx = offCanvas.getContext('2d');
                 ctx.drawImage(bgAnalyzerImg, 0, 0, sampleW, sampleH);
                 const imgData = ctx.getImageData(0, 0, sampleW, sampleH).data;
+                
+                // Сохраняем данные о яркости фона для исчезновения духов в туманностях
+                window.skyBrightnessMap = { data: imgData, w: sampleW, h: sampleH };
+                
                 placeStarsOnSky(imgData, sampleW, sampleH);
             } catch (e) {
                 placeStarsOnSky(null, 0, 0);
@@ -1559,6 +1565,85 @@
             }, abyssEyeDuration);
         }
 
+        // 1. Эфирные лесные духи (Soultrizz — 38 сек)
+        let isSpiritsActive = false;
+        let spiritsStartTime = 0;
+        const spiritsDuration = 38000;
+        let forestSpirits = [];
+        let spiritTrailParticles = [];
+
+        function activateSoultrizzEvent() {
+            searchResults.style.display = 'none';
+            searchInput.blur();
+            isSpiritsActive = true;
+            spiritsStartTime = Date.now();
+            spiritTrailParticles = [];
+
+            // Создаём 3 грациозных эфирных духа (2 бегут вправо, 1 навстречу влево)
+            forestSpirits = [0, 1, 2].map(idx => {
+                const dir = idx === 1 ? -1 : 1;
+                return {
+                    x: dir === 1 ? -120 - idx * 250 : window.innerWidth + 180,
+                    y: window.innerHeight * (0.32 + idx * 0.18),
+                    baseY: window.innerHeight * (0.32 + idx * 0.18),
+                    dir: dir,
+                    speed: (2.6 + idx * 0.45) * dir,
+                    gallopPhase: idx * 2.1,
+                    type: idx === 1 ? 'stag' : 'fox', // Олень с ветвистыми рогами и грациозная лиса
+                    currentAlpha: 1
+                };
+            });
+
+            toastEl.textContent = 'Эфирная песнь для духов моих непреклонных! Soultrizz!';
+            toastEl.classList.add('show');
+
+            setTimeout(() => {
+                if (Date.now() - spiritsStartTime >= spiritsDuration - 100) {
+                    isSpiritsActive = false;
+                    forestSpirits = [];
+                    spiritTrailParticles = [];
+                    toastEl.classList.remove('show');
+                }
+            }, spiritsDuration);
+        }
+
+        // 2. Печать Архимага с пошаговой сборкой рун (Sigiltopia — 14 сек)
+        let isSigilModeActive = false;
+        let sigilModeStartTime = 0;
+        const sigilModeDuration = 14000;
+        let placedSigil = null; // Зафиксированная на экране печать { x, y, placedAt }
+
+        function activateSigiltopiaEvent() {
+            searchResults.style.display = 'none';
+            searchInput.blur();
+            isSigilModeActive = true;
+            sigilModeStartTime = Date.now();
+            placedSigil = null;
+
+            toastEl.textContent = 'Зарождение печати в жгучих, как печь, пальцах...';
+            toastEl.classList.add('show');
+
+            setTimeout(() => {
+                if (Date.now() - sigilModeStartTime >= sigilModeDuration - 100) {
+                    isSigilModeActive = false;
+                    placedSigil = null;
+                    toastEl.classList.remove('show');
+                }
+            }, sigilModeDuration);
+        }
+
+        // Фиксируем магический круг на месте при клике по небу
+        map.on('click', (e) => {
+            if (!isSigilModeActive || placedSigil) return;
+            playCosmicClick();
+            placedSigil = {
+                x: e.originalEvent.clientX,
+                y: e.originalEvent.clientY,
+                placedAt: Date.now()
+            };
+            toastEl.textContent = 'Обрыв бездонных сводов, смывший небеса! Sigiltopia!';
+        });
+
         searchInput.addEventListener('input', function() {
             const rawQuery = this.value;
             const code = rawQuery.trim().toLowerCase();
@@ -1598,6 +1683,9 @@
             if (code === 'odozava' || code === 'odazava') { activateOdazavaEvent(); return; }
             if (code === 'luminorus') { activateLuminorusEvent(); return; }
             if (code === 'tentrallia') { activateTentralliaEvent(); return; }
+
+            if (code === 'soultrizz') { activateSoultrizzEvent(); return; }
+            if (code === 'sigiltopia') { activateSigiltopiaEvent(); return; }
 
             if (!rawQuery.trim()) { searchResults.style.display = 'none'; return; }
 
@@ -2239,6 +2327,281 @@ fxCtx.clip();
                 fxCtx.fill();
 
                 fxCtx.restore();
+            }
+
+// ==========================================
+            // ОТРИСОВКА: SOULTRIZZ (ЭФИРНЫЕ ДУХИ В ТУМАННОСТЯХ)
+            // ==========================================
+            if (isSpiritsActive && forestSpirits.length > 0) {
+                const now = Date.now();
+                const elapsed = now - spiritsStartTime;
+                const remaining = spiritsDuration - elapsed;
+
+                let globalSpiritFade = 1;
+                if (elapsed < 1000) globalSpiritFade = elapsed / 1000;
+                else if (remaining < 2000) globalSpiritFade = Math.max(0, remaining / 2000);
+
+                fxCtx.save();
+
+                forestSpirits.forEach(sp => {
+                    sp.gallopPhase += 0.11;
+                    sp.x += sp.speed;
+                    // Плавные прыжки-волны бегущего зверя
+                    sp.y = sp.baseY + Math.sin(sp.gallopPhase) * 16;
+
+                    // Зацикливаем бег по экрану
+                    if (sp.dir === 1 && sp.x > fxCanvas.width + 160) sp.x = -160;
+                    if (sp.dir === -1 && sp.x < -160) sp.x = fxCanvas.width + 160;
+
+                    // 1. Проверяем яркость фона под духом: если он входит в яркую туманность — растворяется!
+                    let targetAlpha = 1;
+                    if (window.skyBrightnessMap) {
+                        const latLng = map.containerPointToLatLng(L.point(sp.x, sp.y));
+                        const normX = (((latLng.lng % w) + w) % w) / w;
+                        const normY = Math.max(0, Math.min(1, (h - latLng.lat) / h));
+                        const px = Math.floor(normX * window.skyBrightnessMap.w);
+                        const py = Math.floor(normY * window.skyBrightnessMap.h);
+                        const idx = (py * window.skyBrightnessMap.w + px) * 4;
+                        const bgBright = (window.skyBrightnessMap.data[idx] + window.skyBrightnessMap.data[idx + 1] + window.skyBrightnessMap.data[idx + 2]) / 3;
+
+                        // Чем ярче туманность (> 38), тем прозрачнее становится дух, растворяясь в свете
+                        if (bgBright > 38) {
+                            targetAlpha = Math.max(0.05, 1 - (bgBright - 38) / 45);
+                        }
+                    }
+                    sp.currentAlpha += (targetAlpha - sp.currentAlpha) * 0.12;
+
+                    // 2. Зажигаем звёзды, мимо которых пробегает дух!
+                    if (sp.currentAlpha > 0.25) {
+                        allStarsForTwinkle.forEach(star => {
+                            if (star.isSwallowed) return;
+                            const sPt = map.latLngToContainerPoint(star.getLatLng());
+                            if (Math.hypot(sPt.x - sp.x, sPt.y - sp.y) < 75) {
+                                star.setStyle({
+                                    fillColor: '#38bdf8',
+                                    fillOpacity: 1,
+                                    opacity: 0.95,
+                                    weight: 6
+                                });
+                            }
+                        });
+                    }
+
+                    // 3. Оставляем эфирный шлейф частиц за духом
+                    if (sp.currentAlpha > 0.15 && Math.random() > 0.25) {
+                        spiritTrailParticles.push({
+                            x: sp.x - sp.dir * 25,
+                            y: sp.y + (Math.random() - 0.5) * 18,
+                            vx: -sp.dir * (0.4 + Math.random() * 0.6),
+                            vy: (Math.random() - 0.5) * 0.6,
+                            size: 1.5 + Math.random() * 2.5,
+                            life: sp.currentAlpha * 0.85
+                        });
+                    }
+
+                    // 4. Рисуем грациозный светящийся силуэт зверя
+                    fxCtx.save();
+                    fxCtx.translate(sp.x, sp.y);
+                    fxCtx.scale(sp.dir, 1); // Отражаем по направлению бега
+                    fxCtx.globalAlpha = sp.currentAlpha * globalSpiritFade * 0.9;
+
+                    const bodyGrad = fxCtx.createLinearGradient(-45, 0, 35, 0);
+                    bodyGrad.addColorStop(0, 'rgba(56, 189, 248, 0)');
+                    bodyGrad.addColorStop(0.5, 'rgba(186, 230, 253, 0.85)');
+                    bodyGrad.addColorStop(1, '#ffffff');
+
+                    fxCtx.fillStyle = bodyGrad;
+                    fxCtx.strokeStyle = '#bae6fd';
+                    fxCtx.shadowColor = '#38bdf8';
+                    fxCtx.shadowBlur = 16;
+
+                    // Обтекаемый корпус и шея
+                    const pitch = Math.cos(sp.gallopPhase) * 0.18;
+                    fxCtx.rotate(pitch);
+
+                    fxCtx.beginPath();
+                    fxCtx.ellipse(0, 0, 26, 9, 0, 0, Math.PI * 2); // Тело
+                    fxCtx.fill();
+
+                    // Голова и мордочка
+                    fxCtx.beginPath();
+                    fxCtx.ellipse(26, -12, 11, 6, -0.3, 0, Math.PI * 2);
+                    fxCtx.fill();
+
+                    // Уши лисы или ветвистые рога эфирного оленя
+                    fxCtx.lineWidth = 2;
+                    fxCtx.beginPath();
+                    if (sp.type === 'stag') {
+                        fxCtx.moveTo(22, -16);
+                        fxCtx.lineTo(14, -34);
+                        fxCtx.moveTo(18, -24);
+                        fxCtx.lineTo(25, -31);
+                        fxCtx.moveTo(16, -28);
+                        fxCtx.lineTo(9, -31);
+                    } else {
+                        fxCtx.moveTo(22, -16);
+                        fxCtx.lineTo(18, -27);
+                        fxCtx.lineTo(25, -18);
+                    }
+                    fxCtx.stroke();
+
+                    // Пышный развевающийся хвост-лента
+                    const tailWave = Math.sin(sp.gallopPhase * 1.2) * 10;
+                    fxCtx.beginPath();
+                    fxCtx.moveTo(-24, -2);
+                    fxCtx.quadraticCurveTo(-48, -14 + tailWave, -65, tailWave);
+                    fxCtx.quadraticCurveTo(-45, 10 + tailWave, -24, 4);
+                    fxCtx.fill();
+
+                    // Бегущие лапы в динамике
+                    const legSwing = Math.sin(sp.gallopPhase) * 14;
+                    fxCtx.lineWidth = 2.5;
+                    fxCtx.beginPath();
+                    fxCtx.moveTo(16, 5);
+                    fxCtx.lineTo(20 + legSwing, 22);
+                    fxCtx.moveTo(-16, 5);
+                    fxCtx.lineTo(-22 - legSwing, 22);
+                    fxCtx.stroke();
+
+                    fxCtx.restore();
+                });
+
+                // Отрисовка светящегося шлейфа за духами
+                for (let i = spiritTrailParticles.length - 1; i >= 0; i--) {
+                    const tp = spiritTrailParticles[i];
+                    tp.x += tp.vx;
+                    tp.y += tp.vy;
+                    tp.life -= 0.02;
+                    if (tp.life <= 0) { spiritTrailParticles.splice(i, 1); continue; }
+
+                    fxCtx.beginPath();
+                    fxCtx.arc(tp.x, tp.y, tp.size, 0, Math.PI * 2);
+                    fxCtx.fillStyle = 'rgba(186, 230, 253, ' + tp.life + ')';
+                    fxCtx.fill();
+                }
+
+                fxCtx.restore();
+            }
+
+            // ==========================================
+            // ОТРИСОВКА: SIGILTOPIA (ПЕЧАТЬ АРХИМАГА)
+            // ==========================================
+            if (isSigilModeActive) {
+                const now = Date.now();
+                const sigilX = placedSigil ? placedSigil.x : pointerX;
+                const sigilY = placedSigil ? placedSigil.y : pointerY;
+                const age = placedSigil ? (now - placedSigil.placedAt) : 0;
+
+                // До клика — лёгкий призрачный прицел за курсором; после клика — пошаговая сборка печати!
+                const step1 = placedSigil ? Math.min(1, age / 700) : 0.45;                       // 1. Внешнее кольцо
+                const step2 = placedSigil ? Math.max(0, Math.min(1, (age - 500) / 700)) : 0;    // 2. Внутренний круг и руны
+                const step3 = placedSigil ? Math.max(0, Math.min(1, (age - 1000) / 800)) : 0;   // 3. Гексаграмма (два треугольника)
+                const step4 = placedSigil ? Math.max(0, Math.min(1, (age - 1600) / 700)) : 0;   // 4. Финальное свечение краёв
+
+                const remaining = sigilModeDuration - (now - sigilModeStartTime);
+                const fadeOut = remaining < 1500 ? Math.max(0, remaining / 1500) : 1;
+
+                const maxR = 135;
+                const rot = now * 0.0008;
+
+                fxCtx.save();
+                fxCtx.translate(sigilX, sigilY);
+                fxCtx.globalAlpha = fadeOut;
+
+                // Свечение по краям печати при полной сборке
+                if (step4 > 0) {
+                    const aura = fxCtx.createRadialGradient(0, 0, maxR * 0.7, 0, 0, maxR * 1.25);
+                    aura.addColorStop(0, 'rgba(56, 189, 248, 0)');
+                    aura.addColorStop(0.7, 'rgba(168, 85, 247, ' + (0.35 * step4) + ')');
+                    aura.addColorStop(1, 'rgba(56, 189, 248, 0)');
+                    fxCtx.fillStyle = aura;
+                    fxCtx.beginPath();
+                    fxCtx.arc(0, 0, maxR * 1.25, 0, Math.PI * 2);
+                    fxCtx.fill();
+                }
+
+                fxCtx.strokeStyle = '#bae6fd';
+                fxCtx.shadowColor = '#c084fc';
+                fxCtx.shadowBlur = 12 + step4 * 10;
+
+                // Фигура 1: Внешнее двойное кольцо
+                if (step1 > 0) {
+                    fxCtx.save();
+                    fxCtx.rotate(rot);
+                    fxCtx.globalAlpha = step1 * fadeOut;
+                    fxCtx.lineWidth = 2.2;
+                    fxCtx.beginPath();
+                    fxCtx.arc(0, 0, maxR, 0, Math.PI * 2 * step1);
+                    fxCtx.stroke();
+
+                    fxCtx.lineWidth = 1;
+                    fxCtx.beginPath();fxCtx.arc(0, 0, maxR - 12, 0, Math.PI * 2 * step1);
+                    fxCtx.stroke();
+                    fxCtx.restore();
+                }
+
+                // Фигура 2: Внутренний круг и 8 рунных узлов по ободу
+                if (step2 > 0) {
+                    fxCtx.save();
+                    fxCtx.rotate(-rot * 1.5);
+                    fxCtx.globalAlpha = step2 * fadeOut;
+                    fxCtx.lineWidth = 1.5;
+                    fxCtx.beginPath();
+                    fxCtx.arc(0, 0, maxR * 0.65, 0, Math.PI * 2 * step2);
+                    fxCtx.stroke();
+
+                    for (let k = 0; k < 8; k++) {
+                        const a = (k / 8) * Math.PI * 2;
+                        const rx = Math.cos(a) * (maxR - 6);
+                        const ry = Math.sin(a) * (maxR - 6);
+                        fxCtx.beginPath();
+                        fxCtx.arc(rx, ry, 3 * step2, 0, Math.PI * 2);
+                        fxCtx.fillStyle = '#ffffff';
+                        fxCtx.fill();
+                    }
+                    fxCtx.restore();
+                }
+
+                // Фигура 3: Магическая гексаграмма (пересекающиеся треугольники)
+                if (step3 > 0) {
+                    fxCtx.save();
+                    fxCtx.rotate(rot * 0.6);
+                    fxCtx.globalAlpha = step3 * fadeOut;
+                    fxCtx.lineWidth = 1.8;
+                    fxCtx.strokeStyle = '#e9d5ff';
+
+                    [0, Math.PI].forEach(offsetAng => {
+                        fxCtx.beginPath();
+                        for (let v = 0; v <= 3; v++) {
+                            const ang = offsetAng + (v / 3) * Math.PI * 2;
+                            const vx = Math.cos(ang) * (maxR - 14) * step3;
+                            const vy = Math.sin(ang) * (maxR - 14) * step3;
+                            if (v === 0) fxCtx.moveTo(vx, vy);
+                            else fxCtx.lineTo(vx, vy);
+                        }
+                        fxCtx.stroke();
+                    });
+                    fxCtx.restore();
+                }
+
+                fxCtx.restore();
+
+                // Подсвечиваем все звёзды художников, попавшие внутрь печати Архимага!
+                if (placedSigil && step2 > 0.5) {
+                    allStarsForTwinkle.forEach(star => {
+                        if (star.isSwallowed) return;
+                        const sPt = map.latLngToContainerPoint(star.getLatLng());
+                        if (Math.hypot(sPt.x - sigilX, sPt.y - sigilY) < maxR) {
+                            star.setStyle({
+                                fillColor: '#ffffff',
+                                color: '#38bdf8',
+                                fillOpacity: 1,
+                                opacity: 0.95,
+                                weight: 6
+                            });
+                        }
+                    });
+                }
             }
         }
         animateAtmosphere();
