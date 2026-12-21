@@ -1375,6 +1375,55 @@
                 }
             }
 
+            let buttonShards = [];
+
+        // Перехватываем клики по кнопке «Перейти в канал», пока открыт разлом Odozava
+        document.addEventListener('click', function(e) {
+            const btn = e.target.closest('.art-card a');
+            if (!btn || !isRiftActive) return;
+
+            // Блокируем переход по ссылке
+            e.preventDefault();
+            e.stopPropagation();
+
+            // Если кнопка уже расколота — ничего не делаем
+            if (btn.dataset.shattered === 'true') return;
+            btn.dataset.shattered = 'true';
+
+            playCosmicClick(); // Звук треска при расколе кнопки
+
+            const rect = btn.getBoundingClientRect();
+            btn.style.visibility = 'hidden'; // Прячем саму кнопку, оставляя её осколки
+
+            // Генерируем 28 треугольных и многоугольных осколков по площади кнопки
+            for (let i = 0; i < 28; i++) {
+                const sx = rect.left + Math.random() * rect.width;
+                const sy = rect.top + Math.random() * rect.height;
+                const angle = Math.random() * Math.PI * 2;
+                const speed = 1.5 + Math.random() * 4.5;
+
+                buttonShards.push({
+                    x: sx,
+                    y: sy,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed - 1.5, // Лёгкий подброс вверх перед падением
+                    size: 5 + Math.random() * 8,
+                    rot: Math.random() * Math.PI * 2,
+                    vRot: (Math.random() - 0.5) * 0.25,
+                    life: 1.0,
+                    color: i % 3 === 0 ? '#ffffff' : (i % 2 === 0 ? '#3b82f6' : '#c084fc')
+                });
+            }
+
+            // Через 2.5 секунды кнопка восстанавливается (если разлом ещё открыт, её можно расколоть снова)
+            setTimeout(() => {
+                if (btn) {
+                    btn.style.visibility = 'visible';
+                    btn.dataset.shattered = 'false';
+                }
+            }, 2500);
+        }, true);
+
             if (hitRift) {
                 riftClicks++;
                 playCosmicClick(); // Звуковой отклик при расширении разлома
@@ -2013,6 +2062,41 @@
                     }
                     fxCtx.restore();
                 }
+            }
+
+            if (buttonShards.length > 0) {
+                fxCtx.save();
+                for (let i = buttonShards.length - 1; i >= 0; i--) {
+                    const s = buttonShards[i];
+                    s.vy += 0.22; // Гравитация тянет осколки вниз
+                    s.x += s.vx;
+                    s.y += s.vy;
+                    s.rot += s.vRot;
+                    s.life -= 0.018;
+
+                    if (s.life <= 0) {
+                        buttonShards.splice(i, 1);
+                        continue;
+                    }
+
+                    fxCtx.save();
+                    fxCtx.translate(s.x, s.y);
+                    fxCtx.rotate(s.rot);
+                    fxCtx.globalAlpha = Math.max(0, s.life);
+                    fxCtx.fillStyle = s.color;
+                    fxCtx.shadowColor = '#38bdf8';
+                    fxCtx.shadowBlur = 8;
+
+                    // Рисуем острый треугольный осколок
+                    fxCtx.beginPath();
+                    fxCtx.moveTo(0, -s.size);
+                    fxCtx.lineTo(s.size * 0.85, s.size * 0.7);
+                    fxCtx.lineTo(-s.size * 0.75, s.size * 0.5);
+                    fxCtx.closePath();
+                    fxCtx.fill();
+                    fxCtx.restore();
+                }
+                fxCtx.restore();
             }
             
             // ==========================================
