@@ -579,7 +579,7 @@
         <div class="bh-text">ЮРА ЛОХ</div>
     </div>
 
-    <canvas id="fx-canvas" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 450;"></canvas>
+    <canvas id="fx-canvas" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 800;"></canvas>
 
     <script src="leaflet.js"></script>
     <script src="artists.js"></script>
@@ -2346,7 +2346,7 @@ fxCtx.clip();
             }
 
 // ==========================================
-            // ОТРИСОВКА: SOULTRIZZ (ОЛЕНЬ, ЛИСА И ЗАЙЦЫ + КРЕСТИКИ)
+            // ОТРИСОВКА: SOULTRIZZ (ОЛЕНЬ, УМЕНЬШЕННАЯ ЛИСА, ЗАЙЦЫ И ИГРА НА КАРТОЧКЕ)
             // ==========================================
             if (isSpiritsActive && forestSpirits.length > 0) {
                 const now = Date.now();
@@ -2357,19 +2357,124 @@ fxCtx.clip();
                 if (elapsed < 1000) globalSpiritFade = elapsed / 1000;
                 else if (remaining < 2000) globalSpiritFade = Math.max(0, remaining / 2000);
 
+                // Вспомогательная функция отрисовки духа любого масштаба (1.0 для неба, 0.42 для мини-версии на карточке)
+                function drawSpiritCreature(type, xPos, yPos, dir, phase, alphaVal, customScale) {
+                    const isRabbit = type === 'rabbit';
+                    const isFox = type === 'fox';
+                    // Лиса теперь заметно изящнее и меньше оленя (0.76 от базового размера)
+                    const baseScale = customScale || (isFox ? 0.76 : 1.0);
+
+                    fxCtx.save();
+                    fxCtx.translate(xPos, yPos);
+                    fxCtx.scale(dir * baseScale, baseScale);
+                    fxCtx.globalAlpha = alphaVal;
+
+                    const bodyGrad = fxCtx.createLinearGradient(-40, 0, 30, 0);
+                    bodyGrad.addColorStop(0, 'rgba(56, 189, 248, 0)');
+                    bodyGrad.addColorStop(0.5, 'rgba(186, 230, 253, 0.85)');
+                    bodyGrad.addColorStop(1, '#ffffff');
+
+                    fxCtx.fillStyle = bodyGrad;
+                    fxCtx.strokeStyle = '#bae6fd';
+                    fxCtx.shadowColor = '#38bdf8';
+                    fxCtx.shadowBlur = 14 * baseScale;
+
+                    const pitch = Math.cos(phase) * (isRabbit ? 0.25 : 0.16);
+                    fxCtx.rotate(pitch);
+
+                    if (isRabbit) {
+                        // Зайчик
+                        fxCtx.beginPath();
+                        fxCtx.ellipse(0, 0, 14, 8, -0.1, 0, Math.PI * 2);
+                        fxCtx.fill();
+
+                        fxCtx.beginPath();
+                        fxCtx.arc(13, -7, 6.5, 0, Math.PI * 2);
+                        fxCtx.fill();
+
+                        fxCtx.beginPath();
+                        fxCtx.arc(-15, -2, 4, 0, Math.PI * 2);
+                        fxCtx.fill();
+
+                        fxCtx.lineWidth = 2.2;
+                        fxCtx.beginPath();
+                        fxCtx.moveTo(11, -12);
+                        fxCtx.quadraticCurveTo(4, -26, 1, -24);
+                        fxCtx.moveTo(14, -12);
+                        fxCtx.quadraticCurveTo(9, -27, 6, -25);
+                        fxCtx.stroke();
+
+                        const legSwing = Math.sin(phase) * 10;
+                        fxCtx.beginPath();
+                        fxCtx.moveTo(9, 4);
+                        fxCtx.lineTo(14 + legSwing, 14);
+                        fxCtx.moveTo(-9, 4);
+                        fxCtx.lineTo(-15 - legSwing, 15);
+                        fxCtx.stroke();
+                    } else {
+                        // Олень или компактная Лиса
+                        fxCtx.beginPath();
+                        fxCtx.ellipse(0, 0, 25, 8.5, 0, 0, Math.PI * 2);
+                        fxCtx.fill();
+
+                        fxCtx.beginPath();
+                        fxCtx.ellipse(25, -11, 10.5, 5.5, -0.3, 0, Math.PI * 2);
+                        fxCtx.fill();
+
+                        fxCtx.lineWidth = 2;
+                        fxCtx.beginPath();
+                        if (type === 'stag') {
+                            fxCtx.moveTo(21, -15);
+                            fxCtx.lineTo(13, -33);
+                            fxCtx.moveTo(17, -23);
+                            fxCtx.lineTo(24, -30);
+                            fxCtx.moveTo(15, -27);
+                            fxCtx.lineTo(8, -30);
+                        } else {
+                            fxCtx.moveTo(21, -15);
+                            fxCtx.lineTo(17, -26);
+                            fxCtx.lineTo(24, -17);
+                        }
+                        fxCtx.stroke();
+
+                        const tailWave = Math.sin(phase * 1.2) * 9;
+                        fxCtx.beginPath();
+                        if (isFox) {
+                            fxCtx.moveTo(-23, -2);
+                            fxCtx.quadraticCurveTo(-48, -14 + tailWave, -64, tailWave);
+                            fxCtx.quadraticCurveTo(-44, 10 + tailWave, -23, 4);
+                        } else {
+                            fxCtx.moveTo(-23, -3);
+                            fxCtx.quadraticCurveTo(-33, -10 + tailWave * 0.4, -36, -4);
+                            fxCtx.quadraticCurveTo(-30, 3, -23, 2);
+                        }
+                        fxCtx.fill();
+
+                        const legSwing = Math.sin(phase) * 14;
+                        fxCtx.lineWidth = 2.4;
+                        fxCtx.beginPath();
+                        fxCtx.moveTo(15, 5);
+                        fxCtx.lineTo(19 + legSwing, 21);
+                        fxCtx.moveTo(-15, 5);
+                        fxCtx.lineTo(-21 - legSwing, 21);
+                        fxCtx.stroke();
+                    }
+
+                    fxCtx.restore();
+                }
+
                 fxCtx.save();
 
+                // 1. Большие духи на звёздном небе
                 forestSpirits.forEach(sp => {
                     const isRabbit = sp.type === 'rabbit';
                     sp.gallopPhase += isRabbit ? 0.16 : 0.11;
                     sp.x += sp.speed;
-                    // Зайчики прыгают выше и резче, лиса и олень скользят плавно
                     sp.y = sp.baseY + (isRabbit ? -Math.abs(Math.sin(sp.gallopPhase)) * 24 : Math.sin(sp.gallopPhase) * 15);
 
                     if (sp.dir === 1 && sp.x > fxCanvas.width + 160) sp.x = -160;
                     if (sp.dir === -1 && sp.x < -160) sp.x = fxCanvas.width + 160;
 
-                    // Растворение в ярких туманностях
                     let targetAlpha = 1;
                     if (window.skyBrightnessMap) {
                         const latLng = map.containerPointToLatLng(L.point(sp.x, sp.y));
@@ -2386,21 +2491,19 @@ fxCtx.clip();
                     }
                     sp.currentAlpha += (targetAlpha - sp.currentAlpha) * 0.12;
 
-                    // Зажигаем 4-лучевые КРЕСТИКИ на звёздах, мимо которых пробегает дух!
                     if (sp.currentAlpha > 0.3) {
                         allStarsForTwinkle.forEach(star => {
                             if (star.isSwallowed || star.hasTempCross) return;
                             const sPt = map.latLngToContainerPoint(star.getLatLng());
                             if (Math.hypot(sPt.x - sp.x, sPt.y - sp.y) < 65) {
-                                flashCrossOnStar(star, 1100); // Крестик горит 1.1 сек и мягко гаснет
+                                flashCrossOnStar(star, 1100);
                             }
                         });
                     }
 
-                    // Шлейф частиц
                     if (sp.currentAlpha > 0.15 && Math.random() > 0.3) {
                         spiritTrailParticles.push({
-                            x: sp.x - sp.dir * (isRabbit ? 14 : 25),
+                            x: sp.x - sp.dir * (isRabbit ? 14 : 20),
                             y: sp.y + (Math.random() - 0.5) * 14,
                             vx: -sp.dir * (0.4 + Math.random() * 0.6),
                             vy: (Math.random() - 0.5) * 0.6,
@@ -2409,118 +2512,60 @@ fxCtx.clip();
                         });
                     }
 
-                    // Отрисовка силуэтов животных
-                    fxCtx.save();
-                    fxCtx.translate(sp.x, sp.y);
-                    fxCtx.scale(sp.dir, 1);
-                    fxCtx.globalAlpha = sp.currentAlpha * globalSpiritFade * 0.92;
-
-                    const bodyGrad = fxCtx.createLinearGradient(-40, 0, 30, 0);
-                    bodyGrad.addColorStop(0, 'rgba(56, 189, 248, 0)');
-                    bodyGrad.addColorStop(0.5, 'rgba(186, 230, 253, 0.85)');
-                    bodyGrad.addColorStop(1, '#ffffff');
-
-                    fxCtx.fillStyle = bodyGrad;
-                    fxCtx.strokeStyle = '#bae6fd';
-                    fxCtx.shadowColor = '#38bdf8';
-                    fxCtx.shadowBlur = 15;
-
-                    const pitch = Math.cos(sp.gallopPhase) * (isRabbit ? 0.25 : 0.16);
-                    fxCtx.rotate(pitch);
-
-                    if (isRabbit) {
-                        // Силуэт зайчика (компактное тело, круглый пушистый хвостик и длинные ушки)
-                        fxCtx.beginPath();
-                        fxCtx.ellipse(0, 0, 14, 8, -0.1, 0, Math.PI * 2);
-                        fxCtx.fill();
-
-                        fxCtx.beginPath();
-                        fxCtx.arc(13, -7, 6.5, 0, Math.PI * 2); // Голова
-                        fxCtx.fill();
-
-                        // Маленький пушистый хвост-помпон
-                        fxCtx.beginPath();
-                        fxCtx.arc(-15, -2, 4, 0, Math.PI * 2);
-                        fxCtx.fill();
-
-                        // Длинные заячьи уши
-                        fxCtx.lineWidth = 2.2;
-                        fxCtx.beginPath();
-                        fxCtx.moveTo(11, -12);
-                        fxCtx.quadraticCurveTo(4, -26, 1, -24);
-                        fxCtx.moveTo(14, -12);
-                        fxCtx.quadraticCurveTo(9, -27, 6, -25);
-                        fxCtx.stroke();
-
-                        // Лапки зайца
-                        const legSwing = Math.sin(sp.gallopPhase) * 10;
-                        fxCtx.beginPath();
-                        fxCtx.moveTo(9, 4);
-                        fxCtx.lineTo(14 + legSwing, 14);
-                        fxCtx.moveTo(-9, 4);
-                        fxCtx.lineTo(-15 - legSwing, 15);
-                        fxCtx.stroke();
-                    } else {
-                        // Силуэт Оленя или Лисы
-                        fxCtx.beginPath();
-                        fxCtx.ellipse(0, 0, 25, 8.5, 0, 0, Math.PI * 2);
-                        fxCtx.fill();
-
-                        fxCtx.beginPath();
-                        fxCtx.ellipse(25, -11, 10.5, 5.5, -0.3, 0, Math.PI * 2);
-                        fxCtx.fill();
-
-                        fxCtx.lineWidth = 2;
-                        fxCtx.beginPath();
-                        if (sp.type === 'stag') {
-                            // Ветвистые рога оленя
-                            fxCtx.moveTo(21, -15);
-                            fxCtx.lineTo(13, -33);
-                            fxCtx.moveTo(17, -23);
-                            fxCtx.lineTo(24, -30);
-                            fxCtx.moveTo(15, -27);
-                            fxCtx.lineTo(8, -30);
-                        } else {
-                            // Острые ушки лисы
-                            fxCtx.moveTo(21, -15);
-                            fxCtx.lineTo(17, -26);
-                            fxCtx.lineTo(24, -17);
-                        }
-                        fxCtx.stroke();
-
-                        // Пышный хвост лисы или короткий хвост оленя
-                        const tailWave = Math.sin(sp.gallopPhase * 1.2) * 9;
-                        fxCtx.beginPath();
-                        if (sp.type === 'fox') {
-                            fxCtx.moveTo(-23, -2);
-                            fxCtx.quadraticCurveTo(-48, -14 + tailWave, -64, tailWave);
-                            fxCtx.quadraticCurveTo(-44, 10 + tailWave, -23, 4);
-                        } else {
-                            fxCtx.moveTo(-23, -3);
-                            fxCtx.quadraticCurveTo(-33, -10 + tailWave * 0.4, -36, -4);
-                            fxCtx.quadraticCurveTo(-30, 3, -23, 2);
-                        }
-                        fxCtx.fill();
-
-                        const legSwing = Math.sin(sp.gallopPhase) * 14;
-                        fxCtx.lineWidth = 2.4;
-                        fxCtx.beginPath();
-                        fxCtx.moveTo(15, 5);
-                        fxCtx.lineTo(19 + legSwing, 21);
-                        fxCtx.moveTo(-15, 5);
-                        fxCtx.lineTo(-21 - legSwing, 21);
-                        fxCtx.stroke();
-                    }
-
-                    fxCtx.restore();
+                    drawSpiritCreature(sp.type, sp.x, sp.y, sp.dir, sp.gallopPhase, sp.currentAlpha * globalSpiritFade * 0.92, null);
                 });
 
+                // 2. Мини-версии играющихся зверушек (лисичка и зайчик) наверху открытой карточки художника!
+                const activePopupEl = document.querySelector('.leaflet-popup-content-wrapper');
+                if (isPopupOpen && activePopupEl) {
+                    const rect = activePopupEl.getBoundingClientRect();
+                    if (rect.width > 0 && rect.height > 0) {
+                        const pad = 28;
+                        const trackWidth = Math.max(40, rect.width - pad * 2);
+                        const topEdgeY = rect.top - 6;
+
+                        // Мини-лисичка бегает туда-сюда вдоль верхней границы плашки и подпрыгивает
+                        const foxCycle = (now * 0.0014) % 2; // 0..1 вправо, 1..2 влево
+                        const foxDir = foxCycle < 1 ? 1 : -1;
+                        const foxProgress = foxCycle < 1 ? foxCycle : (2 - foxCycle);
+                        const miniFoxX = rect.left + pad + foxProgress * trackWidth;
+                        const miniFoxPhase = now * 0.014;
+                        const miniFoxY = topEdgeY - Math.abs(Math.sin(miniFoxPhase)) * 7;
+
+                        // Мини-зайчик гоняется за ней навстречу или следом с весёлыми прыжками
+                        const rabCycle = ((now * 0.0014) + 0.65) % 2;
+                        const rabDir = rabCycle < 1 ? 1 : -1;
+                        const rabProgress = rabCycle < 1 ? rabCycle : (2 - rabCycle);
+                        const miniRabX = rect.left + pad + rabProgress * trackWidth;
+                        const miniRabPhase = now * 0.018;
+                        const miniRabY = topEdgeY - Math.abs(Math.sin(miniRabPhase)) * 11;
+                        drawSpiritCreature('fox', miniFoxX, miniFoxY, foxDir, miniFoxPhase, globalSpiritFade * 0.95, 0.36);
+                        drawSpiritCreature('rabbit', miniRabX, miniRabY, rabDir, miniRabPhase, globalSpiritFade * 0.95, 0.44);
+
+                        // Крошечные искорки вокруг играющих зверушек на карточке
+                        if (Math.random() > 0.55) {
+                            spiritTrailParticles.push({
+                                x: (Math.random() > 0.5 ? miniFoxX : miniRabX) + (Math.random() - 0.5) * 12,
+                                y: topEdgeY - 4,
+                                vx: (Math.random() - 0.5) * 0.5,
+                                vy: -0.3 - Math.random() * 0.4,
+                                size: 1.0 + Math.random() * 1.2,
+                                life: 0.75 * globalSpiritFade
+                            });
+                        }
+                    }
+                }
+
+                // Шлейф частиц за всеми духами
                 for (let i = spiritTrailParticles.length - 1; i >= 0; i--) {
                     const tp = spiritTrailParticles[i];
                     tp.x += tp.vx;
                     tp.y += tp.vy;
                     tp.life -= 0.02;
-                    if (tp.life <= 0) { spiritTrailParticles.splice(i, 1); continue; }
+                    if (tp.life <= 0) {
+                        spiritTrailParticles.splice(i, 1);
+                        continue;
+                    }
 
                     fxCtx.beginPath();
                     fxCtx.arc(tp.x, tp.y, tp.size, 0, Math.PI * 2);
