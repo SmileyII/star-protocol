@@ -1312,8 +1312,9 @@
         let riftDuration = 15000;
         let riftPoints = [];
         let riftRunes = [];
-        let riftClicks = 0;         // Счётчик нажатий на разлом (до 5 уровней расширения)
-        let isRiftOverload = false; // Флаг переполнения экрана рунами
+        let riftClicks = 0;
+        let isRiftOverload = false;
+        let riftOverloadStartTime = 0; // Флаг переполнения экрана рунами
 
         const runeAlphabet = 'ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞᛟ✦✧◈❖';
 
@@ -1400,24 +1401,24 @@
                 // На 5-м нажатии руны заполоняют весь экран как Матрица!
                 if (riftClicks >= 5) {
                     isRiftOverload = true;
+                    riftOverloadStartTime = Date.now();
                     toastEl.textContent = 'Граница разлома, что созидает вечную тюрьму!';
 
-                    // Заполняем весь экран каскадом падающих рунических символов
                     for (let m = 0; m < 220; m++) {
                         riftRunes.push({
                             x: Math.random() * window.innerWidth,
                             y: Math.random() * window.innerHeight - window.innerHeight * 0.3,
                             vx: (Math.random() - 0.5) * 0.5,
-                            vy: 2.5 + Math.random() * 4.5, // Падают вниз потоком
+                            vy: 2.5 + Math.random() * 4.5,
                             char: runeAlphabet[Math.floor(Math.random() * runeAlphabet.length)],
                             size: 16 + Math.random() * 12,
-                            life: 1.4, // Живут дольше, чтобы на пару секунд закрыть весь экран
+                            life: 1.4,
                             decay: 0.0045 + Math.random() * 0.003,
                             color: m % 3 === 0 ? '#ffffff' : (m % 2 === 0 ? '#38bdf8' : '#c084fc')
                         });
                     }
 
-                    // Через 4.5 секунды постепенного таяния рун событие завершается
+                    // Через 4.8 секунды (когда и разлом схлопнется, и руны растают) завершаем событие
                     setTimeout(() => {
                         isRiftActive = false;
                         isRiftOverload = false;
@@ -1425,8 +1426,6 @@
                         toastEl.classList.remove('show');
                     }, 4800);
                 }
-            }
-        });
 
         // 2. Небесные фонарики душ с мягкой физикой и плавным затуханием (Luminorus — 42 сек)
         let isLanternsActive = false;
@@ -1932,15 +1931,23 @@
                     toastEl.classList.remove('show');
                 } else {
                     let openFactor = 1;
-                    if (elapsed < 700) openFactor = elapsed / 700;
-                    else if (remaining < 1000 && !isRiftOverload) openFactor = Math.max(0, remaining / 1000);
+                    let riftAlpha = 1;
 
-                    // Множитель ширины трещины растёт с каждым кликом (от 1.0 до 3.5)
+                    if (isRiftOverload) {
+                        const overloadElapsed = Date.now() - riftOverloadStartTime;
+                        const fadeProgress = Math.min(1, overloadElapsed / 3200);
+                        openFactor = Math.max(0, 1 - fadeProgress);
+                        riftAlpha = Math.max(0, 1 - fadeProgress * fadeProgress);
+                    } else if (elapsed < 700) {
+                        openFactor = elapsed / 700;
+                    } else if (remaining < 1000) {
+                        openFactor = Math.max(0, remaining / 1000);
+                    }
+
                     const widthBoost = 1 + riftClicks * 0.55;
 
-                    // Постоянный выход рун из трещины (интенсивность растёт с кликами)
                     const spawnChance = Math.max(0.15, 0.75 - riftClicks * 0.14);
-                    if (Math.random() > spawnChance && openFactor > 0.4) {
+                    if (!isRiftOverload && Math.random() > spawnChance && openFactor > 0.4) {
                         const randPt = riftPoints[Math.floor(Math.random() * (riftPoints.length - 2)) + 1];
                         riftRunes.push({
                             x: randPt.x,
@@ -1956,29 +1963,32 @@
                     }
 
                     fxCtx.save();
-                    const layers = [
-                        { width: 42 * openFactor * widthBoost, color: 'rgba(168, 85, 247, 0.35)', blur: 22 },
-                        { width: 20 * openFactor * widthBoost, color: 'rgba(56, 189, 248, 0.85)', blur: 10 },
-                        { width: 9 * openFactor * widthBoost,  color: '#030308', blur: 0 }
-                    ];
 
-                    layers.forEach(layer => {
-                        fxCtx.beginPath();
-                        riftPoints.forEach((pt, i) => {
-                            const wobble = Math.sin(Date.now() * 0.012 + i * 1.7) * (1.8 + riftClicks * 0.6) * pt.envelope;
-                            if (i === 0) fxCtx.moveTo(pt.x, pt.y);
-                            else fxCtx.lineTo(pt.x + wobble, pt.y - wobble);
+                    if (openFactor > 0.01) {
+                        fxCtx.globalAlpha = riftAlpha;
+                        const layers = [
+                            { width: 42 * openFactor * widthBoost, color: 'rgba(168, 85, 247, 0.35)', blur: 22 },
+                            { width: 20 * openFactor * widthBoost, color: 'rgba(56, 189, 248, 0.85)', blur: 10 },
+                            { width: 9 * openFactor * widthBoost,  color: '#030308', blur: 0 }
+                        ];
+
+                        layers.forEach(layer => {
+                            fxCtx.beginPath();
+                            riftPoints.forEach((pt, i) => {
+                                const wobble = Math.sin(Date.now() * 0.012 + i * 1.7) * (1.8 + riftClicks * 0.6) * pt.envelope;
+                                if (i === 0) fxCtx.moveTo(pt.x, pt.y);
+                                else fxCtx.lineTo(pt.x + wobble, pt.y - wobble);
+                            });
+                            fxCtx.strokeStyle = layer.color;
+                            fxCtx.lineWidth = layer.width;
+                            fxCtx.lineCap = 'round';
+                            fxCtx.lineJoin = 'miter';
+                            fxCtx.shadowColor = '#c084fc';
+                            fxCtx.shadowBlur = layer.blur;
+                            fxCtx.stroke();
                         });
-                        fxCtx.strokeStyle = layer.color;
-                        fxCtx.lineWidth = layer.width;
-                        fxCtx.lineCap = 'round';
-                        fxCtx.lineJoin = 'miter';
-                        fxCtx.shadowColor = '#c084fc';
-                        fxCtx.shadowBlur = layer.blur;
-                        fxCtx.stroke();
-                    });
+                    }
 
-                    // Отрисовка рунических символов
                     fxCtx.textAlign = 'center';
                     fxCtx.textBaseline = 'middle';
                     for (let i = riftRunes.length - 1; i >= 0; i--) {
