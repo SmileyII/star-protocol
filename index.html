@@ -2253,8 +2253,30 @@
                 });
             }
         }
+        
+        function play8BitChime() {
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                const ctx = new AudioCtx();
+                const notes = [523.25, 659.25, 1046.5];
+                notes.forEach((freq, idx) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(freq, ctx.currentTime + idx * 0.055);
 
-        // Низкий 8-битный звук ошибки при нажатии на звезду художника
+                    gain.gain.setValueAtTime(0.12, ctx.currentTime + idx * 0.055);
+                    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.055 + 0.07);
+
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(ctx.currentTime + idx * 0.055);
+                    osc.stop(ctx.currentTime + idx * 0.055 + 0.075);
+                });
+            } catch (e) {}
+        }
+        
         function play8BitPenaltySound() {
             try {
                 const AudioCtx = window.AudioContext || window.webkitAudioContext;
