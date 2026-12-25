@@ -543,6 +543,33 @@
         body.maiden-cosmos #map {
             filter: sepia(0.85) hue-rotate(310deg) saturate(3.5) brightness(0.65) contrast(1.3);
         }
+
+        #crt-scanlines {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 810;
+            opacity: 0;
+            transition: opacity 0.6s ease;
+            background: repeating-linear-gradient(
+                0deg,
+                rgba(0, 0, 0, 0.28) 0px,
+                rgba(0, 0, 0, 0.28) 2px,
+                transparent 2px,
+                transparent 4px
+            );
+        }
+
+        body.pixel-cosmos #crt-scanlines {
+            opacity: 1;
+        }
+
+        body.pixel-cosmos #map {
+            filter: contrast(1.25) saturate(1.45);
+        }
         
     </style>
 </head>
@@ -589,6 +616,7 @@
         <div class="cursor-bh-core"></div>
     </div>
     <div id="frost-vignette"></div>
+    <div id="crt-scanlines"></div>
     
     <div id="blackhole-easter-egg" title="Нажмите, чтобы закрыть">
         <div class="bh-accretion-disk"></div>
@@ -2155,6 +2183,135 @@
             }
         });
 
+        // 1. Восьмибитный космос (pixelia — 25 сек)
+        let isPixelMode = false;
+        let pixelStartTime = 0;
+        const pixelDuration = 25000;
+        let pixelBurstItems = [];
+
+        function play8BitChime() {
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                const ctx = new AudioCtx();
+                // Аркадная 8-битная трель из 3 нот (квадратная волна)
+                const notes = [523.25, 659.25, 1046.5]; // До5 -> Ми5 -> До6
+                notes.forEach((freq, idx) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(freq, ctx.currentTime + idx * 0.055);
+
+                    gain.gain.setValueAtTime(0.12, ctx.currentTime + idx * 0.055);
+                    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.055 + 0.07);
+
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(ctx.currentTime + idx * 0.055);
+                    osc.stop(ctx.currentTime + idx * 0.055 + 0.075);
+                });
+            } catch (e) {}
+        }
+
+        function activatePixeliaEvent() {
+            searchResults.style.display = 'none';
+            searchInput.blur();
+            isPixelMode = true;
+            pixelStartTime = Date.now();
+            pixelBurstItems = [];
+            document.body.classList.add('pixel-cosmos');
+            play8BitChime();
+
+            toastEl.textContent = 'Восьмибитация душ! Pixelia!';
+            toastEl.classList.add('show');
+
+            setTimeout(() => {
+                if (Date.now() - pixelStartTime >= pixelDuration - 100) {
+                    isPixelMode = false;
+                    pixelBurstItems = [];
+                    document.body.classList.remove('pixel-cosmos');
+                    toastEl.classList.remove('show');
+                }
+            }, pixelDuration);
+        }
+
+        // 2. Системный сбой / Глитч матрицы (glitchcore — 18 сек)
+        let isGlitchActive = false;
+        let glitchStartTime = 0;
+        const glitchDuration = 18000;
+        let binaryDrops = [];
+
+        function playGlitchStaticSound() {
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                const ctx = new AudioCtx();
+                const buf = ctx.createBuffer(1, ctx.sampleRate * 0.14, ctx.sampleRate);
+                const data = buf.getChannelData(0);
+                for (let i = 0; i < data.length; i++) {
+                    data[i] = (Math.random() > 0.5 ? 0.5 : -0.5) * Math.exp(-i / (ctx.sampleRate * 0.08));
+                }
+                const src = ctx.createBufferSource();
+                src.buffer = buf;
+                const gain = ctx.createGain();
+                gain.gain.setValueAtTime(0.15, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.14);
+
+                src.connect(gain);
+                gain.connect(ctx.destination);
+                src.start();
+            } catch (e) {}
+        }
+
+        function activateGlitchcoreEvent() {
+            searchResults.style.display = 'none';
+            searchInput.blur();
+            isGlitchActive = true;
+            glitchStartTime = Date.now();
+            binaryDrops = Array.from({ length: 45 }, () => ({
+                x: Math.random() * window.innerWidth,
+                y: Math.random() * window.innerHeight,
+                vy: 2 + Math.random() * 4,
+                char: Math.random() > 0.5 ? '1' : '0',
+                size: 12 + Math.floor(Math.random() * 6)
+            }));
+            playGlitchStaticSound();
+
+            toastEl.textContent = 'SYSTEM_ERROR: Protocol is divergencia! Glitchcore!';
+            toastEl.classList.add('show');
+
+            setTimeout(() => {
+                if (Date.now() - glitchStartTime >= glitchDuration - 100) {
+                    isGlitchActive = false;
+                    binaryDrops = [];
+                    toastEl.classList.remove('show');
+                }
+            }, glitchDuration);
+        }
+
+        // Клик в пиксельном режиме запускает 8-битный фейерверк и чиптюн-звук
+        map.on('click', (e) => {
+            if (!isPixelMode) return;
+            play8BitChime();
+            const cx = e.originalEvent.clientX;
+            const cy = e.originalEvent.clientY;
+            const palette8Bit = ['#ffffff', '#38bdf8', '#f472b6', '#facc15', '#a855f7'];
+
+            for (let i = 0; i < 16; i++) {
+                const ang = (i / 16) * Math.PI * 2;
+                const spd = 2 + Math.random() * 3.5;
+                pixelBurstItems.push({
+                    x: cx,
+                    y: cy,
+                    vx: Math.cos(ang) * spd,
+                    vy: Math.sin(ang) * spd,
+                    size: 6 + (i % 2) * 4,
+                    color: palette8Bit[i % palette8Bit.length],
+                    life: 1.0
+                });
+            }
+        });
+
         searchInput.addEventListener('input', function() {
             const rawQuery = this.value;
             const code = rawQuery.trim().toLowerCase();
@@ -2202,6 +2359,8 @@
             if (code === 'hickeyiz') { activateSuccubiaEvent(); return; }
             if (code === 'ironkters') { activateIronmaidenEvent(); return; }
             if (code === 'exectintrada') { activateExecutioEvent(); return; }
+            if (code === 'pixelia') { activatePixeliaEvent(); return; }
+            if (code === 'glitchcore') { activateGlitchcoreEvent(); return; }
 
             if (!rawQuery.trim()) { searchResults.style.display = 'none'; return; }
 
@@ -2432,6 +2591,20 @@
                 const m = meteors[i];
                 const distToCursor = Math.hypot(m.x - pointerX, m.y - pointerY);
                 const thawed = !isTimeFrozen || distToCursor < 120;
+
+                if (isPixelMode) {
+                    // 8-битная пиксельная комета со ступенчатым квадратным хвостом
+                    const steps = 6;
+                    for (let s = 0; s < steps; s++) {
+                        const px = Math.round((m.x - m.vx * s * 1.4) / 6) * 6;
+                        const py = Math.round((m.y - m.vy * s * 1.4) / 6) * 6;
+                        const blockSize = Math.max(4, (steps - s) * 2.5);
+                        fxCtx.fillStyle = s === 0
+                            ? 'rgba(255, 255, 255, ' + m.life + ')'
+                            : 'rgba(56, 189, 248, ' + (m.life * (1 - s / steps)) + ')';
+                        fxCtx.fillRect(px - blockSize / 2, py - blockSize / 2, blockSize, blockSize);
+                    }
+                } else {
 
                 if (thawed) {
                     m.x += m.vx;
@@ -4060,6 +4233,71 @@ function drawHeartShape(ctx, hx, hy, size) {
                 }
                 fxCtx.restore();
             }
+
+// ==========================================
+            // ОТРИСОВКА: PIXELIA (8-БИТНЫЕ ИСКРЫ И ПИКСЕЛИ)
+            // ==========================================
+            if (isPixelMode && pixelBurstItems.length > 0) {
+                fxCtx.save();
+                for (let i = pixelBurstItems.length - 1; i >= 0; i--) {
+                    const pb = pixelBurstItems[i];
+                    pb.x += pb.vx;
+                    pb.y += pb.vy;
+                    pb.vy += 0.12;
+                    pb.life -= 0.025;
+                    if (pb.life <= 0) { pixelBurstItems.splice(i, 1); continue; }
+
+                    // Привязываем координаты к сетке 4px для настоящего пиксельного движения
+                    const snapX = Math.round(pb.x / 4) * 4;
+                    const snapY = Math.round(pb.y / 4) * 4;
+
+                    fxCtx.globalAlpha = Math.max(0, pb.life);
+                    fxCtx.fillStyle = pb.color;
+                    fxCtx.fillRect(snapX, snapY, pb.size, pb.size);
+                }
+                fxCtx.restore();
+            }
+
+            // ==========================================
+            // ОТРИСОВКА: GLITCHCORE (СИСТЕМНЫЙ СБОЙ И ГЛИТЧИ)
+            // ==========================================
+            if (isGlitchActive) {
+                fxCtx.save();
+
+                // 1. Падающие символы двоичного кода (0 и 1) и квадратные артефакты
+                fxCtx.font = 'bold 14px monospace';
+                binaryDrops.forEach(bd => {
+                    bd.y += bd.vy;
+                    if (bd.y > fxCanvas.height) {
+                        bd.y = -20;
+                        bd.x = Math.random() * fxCanvas.width;
+                        bd.char = Math.random() > 0.5 ? '1' : '0';
+                    }
+                    if (Math.random() > 0.92) bd.char = bd.char === '1' ? '0' : '1';
+
+                    fxCtx.fillStyle = Math.random() > 0.5 ? 'rgba(56, 189, 248, 0.55)' : 'rgba(192, 132, 252, 0.55)';
+                    fxCtx.fillText(bd.char, bd.x, bd.y);
+                });
+
+                // 2. Периодические вспышки горизонтальных глитч-полос со сдвигом RGB
+                if (Math.random() > 0.72) {
+                    const sliceCount = 2 + Math.floor(Math.random() * 4);
+                    for (let g = 0; g < sliceCount; g++) {
+                        const gy = Math.random() * fxCanvas.height;
+                        const gh = 4 + Math.random() * 18;
+                        const gx = Math.random() * fxCanvas.width * 0.7;
+                        const gw = 120 + Math.random() * 320;
+
+                        // Голубой и пурпурный сдвиг хроматической аберрации
+                        fxCtx.fillStyle = 'rgba(56, 189, 248, 0.25)';
+                        fxCtx.fillRect(gx - 12, gy, gw, gh);
+
+                        fxCtx.fillStyle = 'rgba(244, 63, 94, 0.22)';
+                        fxCtx.fillRect(gx + 12, gy + 2, gw, gh);
+                    }
+                }
+                fxCtx.restore();
+            }   
         }
         animateAtmosphere();
 
