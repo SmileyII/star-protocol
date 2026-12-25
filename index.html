@@ -570,6 +570,44 @@
         body.pixel-cosmos #map {
             filter: contrast(1.25) saturate(1.45);
         }
+
+        /* Ретро-счётчик очков для игры Pixelia */
+        #pixel-hud {
+            position: fixed;
+            top: 68px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 5000;
+            display: none;
+            gap: 16px;
+            padding: 8px 18px;
+            background: rgba(5, 8, 22, 0.92);
+            border: 2px solid #38bdf8;
+            box-shadow: 0 0 0 2px #050816, 0 0 0 4px #c084fc, 0 8px 20px rgba(0, 0, 0, 0.8);
+            color: #ffffff;
+            font-family: 'Courier New', Courier, monospace;
+            font-weight: 900;
+            font-size: 15px;
+            letter-spacing: 1px;
+            pointer-events: none;
+        }
+
+        body.pixel-cosmos #pixel-hud {
+            display: flex;
+        }
+
+        .pixel-hud-score { color: #facc15; text-shadow: 2px 2px 0 #713f12; }
+        .pixel-hud-time { color: #38bdf8; text-shadow: 2px 2px 0 #0c4a6e; }
+
+        /* Пикселизация иллюстраций художников во время Pixelia */
+        body.pixel-cosmos .art-card img {
+            image-rendering: pixelated;
+            filter: contrast(1.3) saturate(1.4);
+        }
+
+        @media (max-width: 768px) {
+            #pixel-hud { top: 62px; font-size: 13px; padding: 6px 12px; gap: 10px; }
+        }
         
     </style>
 </head>
@@ -617,6 +655,11 @@
     </div>
     <div id="frost-vignette"></div>
     <div id="crt-scanlines"></div>
+
+    <div id="pixel-hud">
+        <span class="pixel-hud-score">SCORE: <span id="pixel-score-val">0000</span></span>
+        <span class="pixel-hud-time">TIME: <span id="pixel-time-val">100</span>s</span>
+    </div>
     
     <div id="blackhole-easter-egg" title="Нажмите, чтобы закрыть">
         <div class="bh-accretion-disk"></div>
@@ -2183,44 +2226,108 @@
             }
         });
 
-        // 1. Восьмибитный космос (pixelia — 25 сек)
         let isPixelMode = false;
         let pixelStartTime = 0;
-        const pixelDuration = 25000;
+        const pixelDuration = 100000; // 100 секунд
+        let pixelScore = 0;
         let pixelBurstItems = [];
+        let pixelCollectibles = []; // 8-битные вращающиеся звёзды 3-х тиров
+        let pixelFloatingTexts = []; // Всплывающие цифры очков (+10, +50, +100, -30)
+        let pixelSpawnerInterval = null;
 
-        function play8BitChime() {
+        const pixelScoreEl = document.getElementById('pixel-score-val');
+        const pixelTimeEl = document.getElementById('pixel-time-val');
+
+        function updatePixelScore(delta, fxX, fxY) {
+            pixelScore = Math.max(0, pixelScore + delta);
+            if (pixelScoreEl) {
+                pixelScoreEl.textContent = String(pixelScore).padStart(4, '0');
+            }
+            if (fxX !== undefined && fxY !== undefined) {
+                pixelFloatingTexts.push({
+                    x: fxX,
+                    y: fxY,
+                    text: (delta > 0 ? '+' : '') + delta,
+                    color: delta > 0 ? (delta >= 100 ? '#f472b6' : (delta >= 50 ? '#facc15' : '#38bdf8')) : '#ef4444',
+                    life: 1.0
+                });
+            }
+        }
+
+        // Низкий 8-битный звук ошибки при нажатии на звезду художника
+        function play8BitPenaltySound() {
             try {
                 const AudioCtx = window.AudioContext || window.webkitAudioContext;
                 if (!AudioCtx) return;
                 const ctx = new AudioCtx();
-                // Аркадная 8-битная трель из 3 нот (квадратная волна)
-                const notes = [523.25, 659.25, 1046.5]; // До5 -> Ми5 -> До6
-                notes.forEach((freq, idx) => {
+                [190, 130].forEach((freq, idx) => {
                     const osc = ctx.createOscillator();
                     const gain = ctx.createGain();
-                    osc.type = 'square';
-                    osc.frequency.setValueAtTime(freq, ctx.currentTime + idx * 0.055);
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(freq, ctx.currentTime + idx * 0.09);
 
-                    gain.gain.setValueAtTime(0.12, ctx.currentTime + idx * 0.055);
-                    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.055 + 0.07);
+                    gain.gain.setValueAtTime(0.16, ctx.currentTime + idx * 0.09);
+                    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.09 + 0.12);
 
                     osc.connect(gain);
                     gain.connect(ctx.destination);
-                    osc.start(ctx.currentTime + idx * 0.055);
-                    osc.stop(ctx.currentTime + idx * 0.055 + 0.075);
+                    osc.start(ctx.currentTime + idx * 0.09);
+                    osc.stop(ctx.currentTime + idx * 0.09 + 0.13);
                 });
             } catch (e) {}
         }
 
+        // Спавн 8-битной вращающейся звезды одного из 3-х тиров
+        function spawnPixelStarTarget() {
+            if (!isPixelMode || document.hidden || pixelCollectibles.length >= 14) return;
+
+            const roll = Math.random();
+            let tier = 1; // Тир 1 (Обычная голубая: +10 очков)
+            if (roll > 0.85) tier = 3;      // Тир 3 (Редкая неоново-розовая: +100 очков, быстрая)
+            else if (roll > 0.55) tier = 2; // Тир 2 (Редкая золотая: +50 очков)
+
+            const tierConfig = {
+                1: { points: 10, color: '#38bdf8', core: '#ffffff', size: 16, speed: 0.04, life: 9000 },
+                2: { points: 50, color: '#facc15', core: '#fef08a', size: 19, speed: 0.07, life: 7000 },
+                3: { points: 100, color: '#f472b6', core: '#ffffff', size: 22, speed: 0.11, life: 5000 }
+            }[tier];
+
+            pixelCollectibles.push({
+                x: 60 + Math.random() * (window.innerWidth - 120),
+                y: 110 + Math.random() * (window.innerHeight - 170),
+                vx: (Math.random() - 0.5) * (tier * 0.9),
+                vy: (Math.random() - 0.5) * (tier * 0.9),
+                angle: Math.random() * Math.PI * 2,
+                rotSpeed: tierConfig.speed * (Math.random() > 0.5 ? 1 : -1),
+                tier: tier,
+                points: tierConfig.points,
+                color: tierConfig.color,
+                core: tierConfig.core,
+                size: tierConfig.size,
+                createdAt: Date.now(),
+                maxLife: tierConfig.life
+            });
+        }
+
         function activatePixeliaEvent() {
+            clearInterval(pixelSpawnerInterval);
             searchResults.style.display = 'none';
             searchInput.blur();
+
             isPixelMode = true;
             pixelStartTime = Date.now();
+            pixelScore = 0;
             pixelBurstItems = [];
+            pixelCollectibles = [];
+            pixelFloatingTexts = [];
+            updatePixelScore(0);
+
             document.body.classList.add('pixel-cosmos');
             play8BitChime();
+
+            // Сразу создаём 6 бонусных 8-битных звёзд и запускаем регулярный спавн
+            for (let i = 0; i < 6; i++) spawnPixelStarTarget();
+            pixelSpawnerInterval = setInterval(spawnPixelStarTarget, 1400);
 
             toastEl.textContent = 'Восьмибитация душ! Pixelia!';
             toastEl.classList.add('show');
@@ -2228,13 +2335,54 @@
             setTimeout(() => {
                 if (Date.now() - pixelStartTime >= pixelDuration - 100) {
                     isPixelMode = false;
+                    clearInterval(pixelSpawnerInterval);
+                    pixelCollectibles = [];
                     pixelBurstItems = [];
+                    pixelFloatingTexts = [];
                     document.body.classList.remove('pixel-cosmos');
-                    toastEl.classList.remove('show');
+                    toastEl.textContent = 'Игра окончена. Ваши фиалы:' + pixelScore;
+                    setTimeout(() => toastEl.classList.remove('show'), 4000);
                 }
             }, pixelDuration);
         }
 
+        // Штраф и настоящая пикселизация арта при открытии звезды художника во время Pixelia!
+        map.on('popupopen', (e) => {
+            if (!isPixelMode) return;
+
+            play8BitPenaltySound();
+            const popupEl = e.popup && e.popup.getElement();
+            let px = window.innerWidth / 2;
+            let py = window.innerHeight / 2;
+
+            if (popupEl) {
+                const rect = popupEl.getBoundingClientRect();
+                px = rect.left + rect.width / 2;
+                py = rect.top + 30;
+
+                // Сжимаем разрешение картинки через временный Canvas для эффекта грубых 8-битных пикселей!
+                const img = popupEl.querySelector('.art-card img');
+                if (img) {
+                    const applyPixelation = () => {
+                        try {
+                            const c = document.createElement('canvas');
+                            const pixelW = 36; // Всего 36 пикселей в ширину!
+                            const ratio = (img.naturalHeight || 200) / (img.naturalWidth || 200);
+                            c.width = pixelW;
+                            c.height = Math.max(24, Math.round(pixelW * ratio));
+                            const ctx = c.getContext('2d');
+                            ctx.imageSmoothingEnabled = false;
+                            ctx.drawImage(img, 0, 0, c.width, c.height);
+                            img.src = c.toDataURL();
+                        } catch (err) {}
+                    };
+                    if (img.complete && img.naturalWidth > 0) applyPixelation();
+                    else img.onload = applyPixelation;
+                }
+            }
+            updatePixelScore(-30, px, py);
+        });
+        
         // 2. Системный сбой / Глитч матрицы (glitchcore — 18 сек)
         let isGlitchActive = false;
         let glitchStartTime = 0;
@@ -2292,23 +2440,56 @@
         // Клик в пиксельном режиме запускает 8-битный фейерверк и чиптюн-звук
         map.on('click', (e) => {
             if (!isPixelMode) return;
-            play8BitChime();
             const cx = e.originalEvent.clientX;
             const cy = e.originalEvent.clientY;
             const palette8Bit = ['#ffffff', '#38bdf8', '#f472b6', '#facc15', '#a855f7'];
 
-            for (let i = 0; i < 16; i++) {
-                const ang = (i / 16) * Math.PI * 2;
-                const spd = 2 + Math.random() * 3.5;
-                pixelBurstItems.push({
-                    x: cx,
-                    y: cy,
-                    vx: Math.cos(ang) * spd,
-                    vy: Math.sin(ang) * spd,
-                    size: 6 + (i % 2) * 4,
-                    color: palette8Bit[i % palette8Bit.length],
-                    life: 1.0
-                });
+            // Проверяем попадание в одну из вращающихся 8-битных звёзд
+            let hitIndex = -1;
+            for (let i = pixelCollectibles.length - 1; i >= 0; i--) {
+                const target = pixelCollectibles[i];
+                if (Math.hypot(target.x - cx, target.y - cy) <= target.size + 18) {
+                    hitIndex = i;
+                    break;
+                }
+            }
+
+            if (hitIndex !== -1) {
+                const caught = pixelCollectibles[hitIndex];
+                pixelCollectibles.splice(hitIndex, 1);
+
+                play8BitChime();
+                updatePixelScore(caught.points, caught.x, caught.y);
+
+                // Взрыв 8-битных пикселей при сборе звезды
+                for (let b = 0; b < 20; b++) {
+                    const ang = (b / 20) * Math.PI * 2;
+                    const spd = 2 + Math.random() * 4;
+                    pixelBurstItems.push({
+                        x: caught.x,
+                        y: caught.y,
+                        vx: Math.cos(ang) * spd,
+                        vy: Math.sin(ang) * spd,
+                        size: 6 + (b % 2) * 4,
+                        color: caught.color,
+                        life: 1.0
+                    });
+                }
+            } else {
+                // Обычный холостой клик по небу — маленькие искры без начисления очков
+                for (let i = 0; i < 8; i++) {
+                    const ang = (i / 8) * Math.PI * 2;
+                    const spd = 1.5 + Math.random() * 2.5;
+                    pixelBurstItems.push({
+                        x: cx,
+                        y: cy,
+                        vx: Math.cos(ang) * spd,
+                        vy: Math.sin(ang) * spd,
+                        size: 4,
+                        color: palette8Bit[i % palette8Bit.length],
+                        life: 0.7
+                    });
+                }
             }
         });
 
@@ -4235,10 +4416,63 @@ function drawHeartShape(ctx, hx, hy, size) {
             }
 
 // ==========================================
-            // ОТРИСОВКА: PIXELIA (8-БИТНЫЕ ИСКРЫ И ПИКСЕЛИ)
+            // ОТРИСОВКА: PIXELIA (ИГРА С 8-БИТНЫМИ ЗВЁЗДАМИ И СЧЁТОМ)
             // ==========================================
-            if (isPixelMode && pixelBurstItems.length > 0) {
+            if (isPixelMode) {
+                const now = Date.now();
+                const remainingSec = Math.max(0, Math.ceil((pixelDuration - (now - pixelStartTime)) / 1000));
+                if (pixelTimeEl) pixelTimeEl.textContent = remainingSec;
+
                 fxCtx.save();
+
+                // 1. Отрисовка вращающихся 8-битных звёзд разного тира
+                for (let i = pixelCollectibles.length - 1; i >= 0; i--) {
+                    const st = pixelCollectibles[i];
+                    const age = now - st.createdAt;
+                    if (age >= st.maxLife) {
+                        pixelCollectibles.splice(i, 1);
+                        continue;
+                    }
+
+                    st.x += st.vx;
+                    st.y += st.vy;
+                    st.angle += st.rotSpeed;
+
+                    // Отскок от границ экрана
+                    if (st.x < 40 || st.x > fxCanvas.width - 40) st.vx *= -1;
+                    if (st.y < 95 || st.y > fxCanvas.height - 50) st.vy *= -1;
+
+                    const blinkAlpha = (st.maxLife - age < 1500) ? ((Math.floor(now / 120) % 2 === 0) ? 0.3 : 1) : 1;
+
+                    fxCtx.save();
+                    fxCtx.translate(Math.round(st.x / 4) * 4, Math.round(st.y / 4) * 4);
+                    fxCtx.rotate(st.angle);
+                    fxCtx.globalAlpha = blinkAlpha;
+
+                    // Рисуем 8-битную ступенчатую звезду из квадратных пиксельных блоков!
+                    const p = Math.round(st.size / 4);
+                    fxCtx.fillStyle = st.color;
+                    fxCtx.shadowColor = st.color;
+                    fxCtx.shadowBlur = 10;
+
+                    // Горизонтальный и вертикальный лучи (ступеньками)
+                    fxCtx.fillRect(-p * 3, -p * 0.5, p * 6, p);
+                    fxCtx.fillRect(-p * 0.5, -p * 3, p, p * 6);
+                    // Диагональные пиксели для 2-го и 3-го тира
+                    if (st.tier >= 2) {
+                        fxCtx.fillRect(-p * 2, -p * 2, p, p);
+                        fxCtx.fillRect(p, -p * 2, p, p);
+                        fxCtx.fillRect(-p * 2, p, p, p);
+                        fxCtx.fillRect(p, p, p, p);
+                    }
+                    // Яркое квадратное ядро в центре
+                    fxCtx.fillStyle = st.core;
+                    fxCtx.fillRect(-p, -p, p * 2, p * 2);
+
+                    fxCtx.restore();
+                }
+
+                // 2. Пиксельные искры от кликов и взрывов звёзд
                 for (let i = pixelBurstItems.length - 1; i >= 0; i--) {
                     const pb = pixelBurstItems[i];
                     pb.x += pb.vx;
@@ -4247,7 +4481,6 @@ function drawHeartShape(ctx, hx, hy, size) {
                     pb.life -= 0.025;
                     if (pb.life <= 0) { pixelBurstItems.splice(i, 1); continue; }
 
-                    // Привязываем координаты к сетке 4px для настоящего пиксельного движения
                     const snapX = Math.round(pb.x / 4) * 4;
                     const snapY = Math.round(pb.y / 4) * 4;
 
@@ -4255,6 +4488,23 @@ function drawHeartShape(ctx, hx, hy, size) {
                     fxCtx.fillStyle = pb.color;
                     fxCtx.fillRect(snapX, snapY, pb.size, pb.size);
                 }
+
+                // 3. Всплывающие ретро-цифры очков (+10, +50, +100, -30)
+                fxCtx.font = '900 18px "Courier New", monospace';
+                fxCtx.textAlign = 'center';
+                for (let t = pixelFloatingTexts.length - 1; t >= 0; t--) {
+                    const ft = pixelFloatingTexts[t];
+                    ft.y -= 1.2;
+                    ft.life -= 0.02;
+                    if (ft.life <= 0) { pixelFloatingTexts.splice(t, 1); continue; }
+
+                    fxCtx.globalAlpha = Math.max(0, ft.life);
+                    fxCtx.fillStyle = '#000000';
+                    fxCtx.fillText(ft.text, ft.x + 2, ft.y + 2);
+                    fxCtx.fillStyle = ft.color;
+                    fxCtx.fillText(ft.text, ft.x, ft.y);
+                }
+
                 fxCtx.restore();
             }
 
