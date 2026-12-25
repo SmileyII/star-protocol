@@ -1998,79 +1998,60 @@
             }, maidenDuration);
         }
 
-        // 4. Exectintrada: Тяжёлый падающий клинок гильотины (вертикальный и горизонтальный)
-        let isExecutioActive = false;
+                let isExecutioActive = false;
         let executioStartTime = 0;
-        const executioDuration = 20000;
+        const executioDuration = 22000; // 22 секунды (19.5 сек рубим + 2.5 сек сборка обратно)
         let guillotineBlades = [];
+        let flyingSlices = [];
+        let sliceSourceCanvas = null;
 
-        function playHeavyGuillotineSound() {
-            try {
-                const AudioCtx = window.AudioContext || window.webkitAudioContext;
-                if (!AudioCtx) return;
-                const ctx = new AudioCtx();
+        function prepareSliceSnapshot() {
+            // Создаём лёгкий холст с текущим участком звёздного неба для текстуры обломков
+            sliceSourceCanvas = document.createElement('canvas');
+            sliceSourceCanvas.width = window.innerWidth;
+            sliceSourceCanvas.height = window.innerHeight;
+            const sCtx = sliceSourceCanvas.getContext('2d');
 
-                // 1. Свист рассекаемого воздуха + скрежет стали (белый шум через полосовой фильтр)
-                const dur = 0.35;
-                const buf = ctx.createBuffer(1, ctx.sampleRate * dur, ctx.sampleRate);
-                const ch = buf.getChannelData(0);
-                for (let i = 0; i < ch.length; i++) {
-                    ch[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.14));
-                }
-                const noise = ctx.createBufferSource();
-                noise.buffer = buf;
-
-                const bandpass = ctx.createBiquadFilter();
-                bandpass.type = 'bandpass';
-                bandpass.frequency.setValueAtTime(1200, ctx.currentTime);
-                bandpass.frequency.exponentialRampToValueAtTime(220, ctx.currentTime + dur);
-
-                // 2. Глухой тяжёлый удар плахи в конце падения (через 0.14 сек)
-                const thudOsc = ctx.createOscillator();
-                const thudGain = ctx.createGain();
-                thudOsc.type = 'triangle';
-                thudOsc.frequency.setValueAtTime(110, ctx.currentTime + 0.12);
-                thudOsc.frequency.exponentialRampToValueAtTime(24, ctx.currentTime + 0.36);
-
-                thudGain.gain.setValueAtTime(0.001, ctx.currentTime);
-                thudGain.gain.setValueAtTime(0.42, ctx.currentTime + 0.12);
-                thudGain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.38);
-
-                const noiseGain = ctx.createGain();
-                noiseGain.gain.setValueAtTime(0.28, ctx.currentTime);
-                noiseGain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
-
-                noise.connect(bandpass);
-                bandpass.connect(noiseGain);
-                noiseGain.connect(ctx.destination);
-
-                thudOsc.connect(thudGain);
-                thudGain.connect(ctx.destination);
-
-                noise.start();
-                thudOsc.start(ctx.currentTime + 0.12);
-                            thudOsc.stop(ctx.currentTime + 0.4);
-        } catch (e) {}
-    }
-
-    function activateExecutioEvent() {
-        searchResults.style.display = 'none';
-        searchInput.blur();
-        isExecutioActive = true;
-        executioStartTime = Date.now();
-        guillotineBlades = [];
-
-        toastEl.textContent = 'Вознеси полумесяц гильотиной, что разрубает суть! Exectintrada!';
-        toastEl.classList.add('show');
-
-        setTimeout(() => {
-            if (Date.now() - executioStartTime >= executioDuration - 100) {
-                isExecutioActive = false;
-                guillotineBlades = [];
-                toastEl.classList.remove('show');
+            // Рисуем подложку неба
+            if (bgAnalyzerImg && bgAnalyzerImg.complete) {
+                const bounds = map.getBounds();
+                const normX = (((bounds.getWest() % w) + w) % w) / w;
+                const srcX = normX * bgAnalyzerImg.width;
+                const srcW = Math.min(bgAnalyzerImg.width - srcX, (w / 3) * (bgAnalyzerImg.width / w));
+                sCtx.drawImage(bgAnalyzerImg, srcX, 0, srcW, bgAnalyzerImg.height, 0, 0, sliceSourceCanvas.width, sliceSourceCanvas.height);
+            } else {
+                sCtx.fillStyle = '#070919';
+                sCtx.fillRect(0, 0, sliceSourceCanvas.width, sliceSourceCanvas.height);
             }
-        }, executioDuration);
-    }
+
+            // Копируем на снимок текущие звёзды с экрана
+            const starsCanvas = canvasRenderer._container && canvasRenderer._container.querySelector('canvas');
+            if (starsCanvas) {
+                sCtx.drawImage(starsCanvas, 0, 0, sliceSourceCanvas.width, sliceSourceCanvas.height);
+            }
+        }
+
+        function activateExecutioEvent() {
+            searchResults.style.display = 'none';
+            searchInput.blur();
+            isExecutioActive = true;
+            executioStartTime = Date.now();
+            guillotineBlades = [];
+            flyingSlices = [];
+            prepareSliceSnapshot();
+
+            toastEl.textContent = 'Вознеси полумесяц гильотиной, что разрубает суть! Exectintrada!';
+            toastEl.classList.add('show');
+
+            setTimeout(() => {
+                if (Date.now() - executioStartTime >= executioDuration - 100) {
+                    isExecutioActive = false;
+                    guillotineBlades = [];
+                    flyingSlices = [];
+                    toastEl.classList.remove('show');
+                }
+            }, executioDuration);
+        }
 
     // Обработчик кликов для Hickeyiz и Exectintrada
     map.on('click', (e) => {
@@ -2081,27 +2062,51 @@
             succubusKisses.push({ x: cx, y: cy, createdAt: Date.now() });
         }
         if (isExecutioActive) {
-            playHeavyGuillotineSound();
-            // Если клик ближе к левому/правому краю экрана (< 22% или > 78%) — запускаем горизонтальный клинок, иначе вертикальный!
-            const isHorizontal = cx < window.innerWidth * 0.22 || cx > window.innerWidth * 0.78;
-            const fromLeft = cx < window.innerWidth * 0.5;
+                playHeavyGuillotineSound();
+                const isHorizontal = cx < window.innerWidth * 0.22 || cx > window.innerWidth * 0.78;
+                const fromLeft = cx < window.innerWidth * 0.5;
 
-            const sparks = Array.from({ length: 28 }, () => {
-                const ang = Math.random() * Math.PI * 2;
-                const spd = 2.5 + Math.random() * 6.5;
-                return { x: cx, y: cy, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, life: 1.0 };
-            });
+                const sparks = Array.from({ length: 28 }, () => {
+                    const ang = Math.random() * Math.PI * 2;
+                    const spd = 2.5 + Math.random() * 6.5;
+                    return { x: cx, y: cy, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, life: 1.0 };
+                });
 
-            guillotineBlades.push({
-                x: cx,
-                y: cy,
-                isHorizontal: isHorizontal,
-                fromLeft: fromLeft,
-                createdAt: Date.now(),
-                sparks: sparks
-            });
-        }
-    });
+                guillotineBlades.push({
+                    x: cx,
+                    y: cy,
+                    isHorizontal: isHorizontal,
+                    fromLeft: fromLeft,
+                    createdAt: Date.now(),
+                    sparks: sparks
+                });
+
+                // Вырубаем крупный кусок полотна в месте удара, который начинает парить в невесомости!
+                const remaining = executioDuration - (Date.now() - executioStartTime);
+                if (remaining > 3200 && flyingSlices.length < 18) {
+                    const polyPoints = [];
+                    const vertices = 5;
+                    const baseRad = 85 + Math.random() * 65;
+                    for (let v = 0; v < vertices; v++) {
+                        const a = (v / vertices) * Math.PI * 2 + (Math.random() - 0.5) * 0.4;
+                        const r = baseRad * (0.75 + Math.random() * 0.45);
+                        polyPoints.push({ x: Math.cos(a) * r, y: Math.sin(a) * r });
+                    }
+
+                    flyingSlices.push({
+                        homeX: cx,
+                        homeY: cy,
+                        x: cx,
+                        y: cy,
+                        vx: (Math.random() - 0.5) * 1.4,
+                        vy: (Math.random() - 0.5) * 1.4 - 0.4,
+                        rot: 0,
+                        vRot: (Math.random() - 0.5) * 0.015,
+                        floatPhase: Math.random() * Math.PI * 2,
+                        poly: polyPoints
+                    });
+                }
+            }
 
         searchInput.addEventListener('input', function() {
             const rawQuery = this.value;
@@ -3622,18 +3627,25 @@ function drawHeartShape(ctx, hx, hy, size) {
             }
 
             // ==========================================
-            // ОТРИСОВКА: HICKEYIZ (ПОЦЕЛУЙ -> ЗВЁЗДЫ-СЕРДЕЧКИ -> СЛЕДЫ НА КАРТОЧКЕ)
+            // ОТРИСОВКА: HICKEYIZ (С ПЛАВНЫМ ИСЧЕЗНОВЕНИЕМ В КОНЦЕ)
             // ==========================================
             if (isSuccubiaActive) {
                 const now = Date.now();
+                const elapsed = now - succubiaStartTime;
+                const remaining = succubiaDuration - elapsed;
+
+                // Плавное затухание всего события в последние 3 секунды
+                const globalKissFade = remaining < 3000 ? Math.max(0, remaining / 3000) : 1;
+
                 fxCtx.save();
+                fxCtx.globalAlpha = globalKissFade;
 
                 for (let i = succubusKisses.length - 1; i >= 0; i--) {
                     const k = succubusKisses[i];
                     const age = now - k.createdAt;
                     if (age > 7500) { succubusKisses.splice(i, 1); continue; }
 
-                    const kAlpha = age > 6000 ? (7500 - age) / 1500 : 1;
+                    const kAlpha = (age > 6000 ? (7500 - age) / 1500 : 1) * globalKissFade;
                     const beatPhase = (age % 1300) / 1300;
                     const ringR = 25 + beatPhase * 135;
 
@@ -3684,6 +3696,7 @@ function drawHeartShape(ctx, hx, hy, size) {
 
                     const pt = map.latLngToContainerPoint(pos);
                     fxCtx.save();
+                    fxCtx.globalAlpha = globalKissFade;
                     fxCtx.fillStyle = '#fb7185';
                     fxCtx.shadowColor = '#f43f5e';
                     fxCtx.shadowBlur = 8;
@@ -3704,7 +3717,7 @@ function drawHeartShape(ctx, hx, hy, size) {
                             fxCtx.translate(kx, ky);
                             fxCtx.rotate(st.rot);
                             fxCtx.scale(st.scale, st.scale);
-                            fxCtx.globalAlpha = 0.85;
+                            fxCtx.globalAlpha = 0.85 * globalKissFade;
                             fxCtx.fillStyle = '#f43f5e';
                             fxCtx.shadowColor = '#be123c';
                             fxCtx.shadowBlur = 10;
@@ -3730,7 +3743,7 @@ function drawHeartShape(ctx, hx, hy, size) {
             }
 
             // ==========================================
-            // ОТРИСОВКА: IRONKTERS (СМЫКАЮЩИЕСЯ ШИПЫ КАЖДЫЕ 10 СЕК)
+            // ОТРИСОВКА: IRONKTERS (СМЫКАНИЕ БЕЗ ПРОСВЕТОВ В ШАХМАТНОМ ПОРЯДКЕ)
             // ==========================================
             if (isIronMaidenActive) {
                 const now = Date.now();
@@ -3745,34 +3758,35 @@ function drawHeartShape(ctx, hx, hy, size) {
                     lastMaidenStage = currentStage;
                     playIronClampSound(currentStage === 4);
                     if (currentStage === 4) {
-                        toastEl.textContent = 'Объятия железной девы!';
+                        toastEl.textContent = 'Металлический привкус в твоём последнем поцелуе...';
                     }
                 }
 
-                const halfH = fxCanvas.height / 2;
+                const fullH = fxCanvas.height;
                 let spikeLen = 0;
-                let maidenAlpha = 0.94;
+                let maidenAlpha = 0.96;
 
                 if (elapsed < 10000) {
                     const p = Math.min(1, elapsed / 600);
-                    spikeLen = halfH * 0.32 * p;
+                    spikeLen = fullH * 0.24 * p;
                 } else if (elapsed < 20000) {
                     const p = Math.min(1, (elapsed - 10000) / 450);
-                    spikeLen = halfH * (0.32 + 0.33 * p);
+                    spikeLen = fullH * (0.24 + 0.28 * p);
                 } else if (elapsed < 30000) {
                     const p = Math.min(1, (elapsed - 20000) / 450);
-                    spikeLen = halfH * (0.65 + 0.25 * p);
+                    spikeLen = fullH * (0.52 + 0.28 * p);
                 } else {
+                    // На 30-й секунде шипы заходят на 108% высоты экрана, входя в пазы друг друга без единой щели!
                     const p = Math.min(1, (elapsed - 30000) / 300);
-                    spikeLen = halfH * (0.90 + 0.16 * p);
-                    const fadeP = Math.max(0, (elapsed - 30300) / 2200);
-                    maidenAlpha = 0.94 * (1 - fadeP);
+                    spikeLen = fullH * (0.80 + 0.28 * p);
+                    const fadeP = Math.max(0, (elapsed - 30400) / 2100);
+                    maidenAlpha = 0.96 * (1 - fadeP);
                 }
 
                 if (Math.random() > 0.7 && elapsed < 30000) {
                     bloodDrops.push({
                         x: Math.random() * fxCanvas.width,
-                        y: spikeLen * 0.5,
+                        y: spikeLen * 0.4,
                         vy: 1.8 + Math.random() * 2.5,
                         len: 14 + Math.random() * 18
                     });
@@ -3780,26 +3794,32 @@ function drawHeartShape(ctx, hx, hy, size) {
 
                 fxCtx.save();
                 fxCtx.globalAlpha = Math.max(0, maidenAlpha);
-                fxCtx.fillStyle = '#090205';
+                fxCtx.fillStyle = '#070104';
                 fxCtx.strokeStyle = '#dc2626';
                 fxCtx.lineWidth = 2;
                 fxCtx.shadowColor = '#991b1b';
                 fxCtx.shadowBlur = 14;
 
-                const step = 62;
-                for (let x = 0; x <= fxCanvas.width + step; x += step) {
-                    const jitter = Math.sin(x * 0.12) * 16;
+                const step = 64;
+                const halfBase = step * 0.62; // Широкие основания, чтобы при смыкании не оставалось зазоров
+
+                for (let x = -step; x <= fxCanvas.width + step * 2; x += step) {
+                    // Верхний ряд шипов
                     fxCtx.beginPath();
-                    fxCtx.moveTo(x - 22, 0);
-                    fxCtx.lineTo(x, Math.max(10, spikeLen + jitter));
-                    fxCtx.lineTo(x + 22, 0);
+                    fxCtx.moveTo(x - halfBase, -5);
+                    fxCtx.lineTo(x, Math.max(10, spikeLen));
+                    fxCtx.lineTo(x + halfBase, -5);
+                    fxCtx.closePath();
                     fxCtx.fill();
                     fxCtx.stroke();
 
+                    // Нижний ряд шипов сдвинут ровно на половину шага (x + step / 2) — входит точно между верхними!
+                    const bx = x + step / 2;
                     fxCtx.beginPath();
-                    fxCtx.moveTo(x - 22, fxCanvas.height);
-                    fxCtx.lineTo(x, fxCanvas.height - Math.max(10, spikeLen - jitter));
-                    fxCtx.lineTo(x + 22, fxCanvas.height);
+                    fxCtx.moveTo(bx - halfBase, fullH + 5);
+                    fxCtx.lineTo(bx, fullH - Math.max(10, spikeLen));
+                    fxCtx.lineTo(bx + halfBase, fullH + 5);
+                    fxCtx.closePath();
                     fxCtx.fill();
                     fxCtx.stroke();
                 }
@@ -3821,12 +3841,85 @@ function drawHeartShape(ctx, hx, hy, size) {
             }
 
             // ==========================================
-            // ОТРИСОВКА: EXECTINTRADA (ПАДАЮЩИЙ КЛИНОК ГИЛЬОТИНЫ)
+            // ОТРИСОВКА: EXECTINTRADA (ГИЛЬОТИНА + ПАРЯЩИЕ КУСКИ ПОЛОТНА)
             // ==========================================
-            if (isExecutioActive && guillotineBlades.length > 0) {
+            if (isExecutioActive) {
                 const now = Date.now();
+                const elapsed = now - executioStartTime;
+                const remaining = executioDuration - elapsed;
+                const isReassembling = remaining < 2600; // В последние 2.6 сек куски возвращаются на место!
+
                 fxCtx.save();
 
+                // 1. Отрисовываем вырубленные куски полотна, парящие в невесомости
+                for (let s = flyingSlices.length - 1; s >= 0; s--) {
+                    const sl = flyingSlices[s];
+
+                    if (isReassembling) {
+                        // Плавное притяжение обломков обратно на свои родные координаты (homeX, homeY)
+                        sl.x += (sl.homeX - sl.x) * 0.1;
+                        sl.y += (sl.homeY - sl.y) * 0.1;
+                        sl.rot += (0 - sl.rot) * 0.12;
+                    } else {
+                        // Парение в невесомости с лёгким покачиванием
+                        sl.floatPhase += 0.03;
+                        sl.x += sl.vx + Math.sin(sl.floatPhase) * 0.35;
+                        sl.y += sl.vy + Math.cos(sl.floatPhase) * 0.35;
+                        sl.vx *= 0.985;
+                        sl.vy *= 0.985;
+                        sl.rot += sl.vRot;
+                    }
+
+                    const sliceAlpha = remaining < 600 ? Math.max(0, remaining / 600) : 1;
+
+                    // Сначала рисуем чёрную «дыру-пустоту» на исходном месте откуда вырван кусок
+                    fxCtx.save();
+                    fxCtx.globalAlpha = sliceAlpha * 0.85;
+                    fxCtx.translate(sl.homeX, sl.homeY);
+                    fxCtx.beginPath();
+                    sl.poly.forEach((pt, idx) => {
+                        if (idx === 0) fxCtx.moveTo(pt.x, pt.y);
+                        else fxCtx.lineTo(pt.x, pt.y);
+                    });
+                    fxCtx.closePath();
+                    fxCtx.fillStyle = '#030308';
+                    fxCtx.fill();
+                    fxCtx.restore();
+
+                    // Теперь рисуем сам парящий кусок с текстурой звёздного полотна и светящейся кромкой!
+                    fxCtx.save();
+                    fxCtx.globalAlpha = sliceAlpha;
+                    fxCtx.translate(sl.x, sl.y);
+                    fxCtx.rotate(sl.rot);
+
+                    fxCtx.beginPath();
+                    sl.poly.forEach((pt, idx) => {
+                        if (idx === 0) fxCtx.moveTo(pt.x, pt.y);
+                        else fxCtx.lineTo(pt.x, pt.y);
+                    });
+                    fxCtx.closePath();
+
+                    fxCtx.save();
+                    fxCtx.clip();
+                    if (sliceSourceCanvas) {
+                        fxCtx.drawImage(sliceSourceCanvas, -sl.homeX, -sl.homeY);
+                    } else {
+                        fxCtx.fillStyle = '#0f172a';
+                        fxCtx.fill();
+                    }
+                    fxCtx.restore();
+
+                    // Острая светящаяся кромка среза по периметру куска
+                    fxCtx.strokeStyle = isReassembling ? '#38bdf8' : '#f43f5e';
+                    fxCtx.lineWidth = 2;
+                    fxCtx.shadowColor = isReassembling ? '#38bdf8' : '#ef4444';
+                    fxCtx.shadowBlur = 12;
+                    fxCtx.stroke();
+
+                    fxCtx.restore();
+                }
+
+                // 2. Отрисовываем сами падающие клинки гильотины в форме полумесяцев
                 for (let i = guillotineBlades.length - 1; i >= 0; i--) {
                     const b = guillotineBlades[i];
                     const age = now - b.createdAt;
@@ -3840,21 +3933,21 @@ function drawHeartShape(ctx, hx, hy, size) {
                     fxCtx.globalAlpha = fadeAlpha;
 
                     if (!b.isHorizontal) {
-                        const bladeW = 46;
-                        const bladeH = 190;
-                        const curY = -bladeH + (fxCanvas.height + bladeH) * easeDrop;
+                        const crescentW = 140;
+                        const crescentH = 85;
+                        const curY = -crescentH + (fxCanvas.height + crescentH) * easeDrop;
 
                         fxCtx.beginPath();
                         fxCtx.moveTo(b.x, 0);
-                        fxCtx.lineTo(b.x, Math.min(fxCanvas.height, curY + bladeH * 0.7));
+                        fxCtx.lineTo(b.x, Math.min(fxCanvas.height, curY));
                         fxCtx.strokeStyle = 'rgba(220, 38, 38, 0.65)';
                         fxCtx.lineWidth = 4;
                         fxCtx.stroke();
 
-                        const steelGrad = fxCtx.createLinearGradient(b.x - bladeW / 2, curY, b.x + bladeW / 2, curY);
-                        steelGrad.addColorStop(0, '#1e293b');
-                        steelGrad.addColorStop(0.5, '#cbd5e1');
-                        steelGrad.addColorStop(1, '#0f172a');
+                        const steelGrad = fxCtx.createLinearGradient(b.x, curY - crescentH, b.x, curY);
+                        steelGrad.addColorStop(0, '#0f172a');
+                        steelGrad.addColorStop(0.6, '#cbd5e1');
+                        steelGrad.addColorStop(1, '#ffffff');
 
                         fxCtx.fillStyle = steelGrad;
                         fxCtx.strokeStyle = '#ffffff';
@@ -3863,18 +3956,17 @@ function drawHeartShape(ctx, hx, hy, size) {
                         fxCtx.shadowBlur = 18;
 
                         fxCtx.beginPath();
-                        fxCtx.moveTo(b.x - bladeW / 2, curY);
-                        fxCtx.lineTo(b.x + bladeW / 2, curY);
-                        fxCtx.lineTo(b.x + bladeW / 2, curY + bladeH);
-                        fxCtx.lineTo(b.x - bladeW / 2, curY + bladeH - 48);
+                        fxCtx.moveTo(b.x - crescentW / 2, curY - crescentH * 0.7);
+                        fxCtx.quadraticCurveTo(b.x, curY + crescentH * 0.55, b.x + crescentW / 2, curY - crescentH * 0.7);
+                        fxCtx.quadraticCurveTo(b.x, curY + crescentH * 0.1, b.x - crescentW / 2, curY - crescentH * 0.7);
                         fxCtx.closePath();
                         fxCtx.fill();
                         fxCtx.stroke();
                     } else {
-                        const bladeW = 190;
-                        const bladeH = 46;
-                        const startX = b.fromLeft ? -bladeW : fxCanvas.width + bladeW;
-                        const endX = b.fromLeft ? fxCanvas.width + bladeW : -bladeW;
+                        const crescentW = 85;
+                        const crescentH = 140;
+                        const startX = b.fromLeft ? -crescentW : fxCanvas.width + crescentW;
+                        const endX = b.fromLeft ? fxCanvas.width + crescentW : -crescentW;
                         const curX = startX + (endX - startX) * easeDrop;
 
                         fxCtx.beginPath();
@@ -3884,10 +3976,10 @@ function drawHeartShape(ctx, hx, hy, size) {
                         fxCtx.lineWidth = 4;
                         fxCtx.stroke();
 
-                        const steelGrad = fxCtx.createLinearGradient(curX, b.y - bladeH / 2, curX, b.y + bladeH / 2);
-                        steelGrad.addColorStop(0, '#1e293b');
+                        const steelGrad = fxCtx.createLinearGradient(curX - crescentW, b.y, curX + crescentW, b.y);
+                        steelGrad.addColorStop(0, '#0f172a');
                         steelGrad.addColorStop(0.5, '#cbd5e1');
-                        steelGrad.addColorStop(1, '#0f172a');
+                        steelGrad.addColorStop(1, '#ffffff');
 
                         fxCtx.fillStyle = steelGrad;
                         fxCtx.strokeStyle = '#ffffff';
@@ -3895,18 +3987,11 @@ function drawHeartShape(ctx, hx, hy, size) {
                         fxCtx.shadowColor = '#ef4444';
                         fxCtx.shadowBlur = 18;
 
+                        const dir = b.fromLeft ? 1 : -1;
                         fxCtx.beginPath();
-                        if (b.fromLeft) {
-                            fxCtx.moveTo(curX - bladeW, b.y - bladeH / 2);
-                            fxCtx.lineTo(curX, b.y - bladeH / 2);
-                            fxCtx.lineTo(curX - 48, b.y + bladeH / 2);
-                            fxCtx.lineTo(curX - bladeW, b.y + bladeH / 2);
-                        } else {
-                            fxCtx.moveTo(curX + bladeW, b.y - bladeH / 2);
-                            fxCtx.lineTo(curX, b.y - bladeH / 2);
-                            fxCtx.lineTo(curX + 48, b.y + bladeH / 2);
-                            fxCtx.lineTo(curX + bladeW, b.y + bladeH / 2);
-                        }
+                        fxCtx.moveTo(curX - dir * crescentW * 0.7, b.y - crescentH / 2);
+                        fxCtx.quadraticCurveTo(curX + dir * crescentW * 0.55, b.y, curX - dir * crescentW * 0.7, b.y + crescentH / 2);
+                        fxCtx.quadraticCurveTo(curX + dir * crescentW * 0.1, b.y, curX - dir * crescentW * 0.7, b.y - crescentH / 2);
                         fxCtx.closePath();
                         fxCtx.fill();
                         fxCtx.stroke();
