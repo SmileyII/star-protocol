@@ -2070,8 +2070,6 @@
                     const ang = Math.random() * Math.PI * 2;
                     const spd = 2.5 + Math.random() * 6.5;
                     return { x: cx, y: cy, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, life: 1.0 };
-                }
-                }
                 });
 
                 guillotineBlades.push({
@@ -2083,7 +2081,6 @@
                     sparks: sparks
                 });
 
-                // Вырубаем крупный кусок полотна в месте удара, который начинает парить в невесомости!
                 const remaining = executioDuration - (Date.now() - executioStartTime);
                 if (remaining > 3200 && flyingSlices.length < 18) {
                     const polyPoints = [];
@@ -2109,6 +2106,7 @@
                     });
                 }
             }
+        });
 
         searchInput.addEventListener('input', function() {
             const rawQuery = this.value;
