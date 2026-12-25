@@ -3517,8 +3517,18 @@ fxCtx.clip();
                 fxCtx.restore();
             }
 
-// ==========================================
-            // ОТРИСОВКА: VELVETBIND (ШЁЛКОВЫЕ ОКОВЫ)
+function drawHeartShape(ctx, hx, hy, size) {
+                ctx.beginPath();
+                ctx.moveTo(hx, hy + size * 0.35);
+                ctx.bezierCurveTo(hx, hy - size * 0.2, hx - size * 0.85, hy - size * 0.2, hx - size * 0.85, hy + size * 0.35);
+                ctx.bezierCurveTo(hx - size * 0.85, hy + size * 0.85, hx, hy + size * 1.25, hx, hy + size * 1.5);
+                ctx.bezierCurveTo(hx, hy + size * 1.25, hx + size * 0.85, hy + size * 0.85, hx + size * 0.85, hy + size * 0.35);
+                ctx.bezierCurveTo(hx + size * 0.85, hy - size * 0.2, hx, hy - size * 0.2, hx, hy + size * 0.35);
+                ctx.closePath();
+            }
+
+            // ==========================================
+            // ОТРИСОВКА: VELVETORIA (ЛЕНТЫ + СЕРДЦЕ В ЦЕНТРЕ)
             // ==========================================
             if (isVelvetActive) {
                 const now = Date.now();
@@ -3528,7 +3538,6 @@ fxCtx.clip();
                 if (elapsed < 1000) alpha = elapsed / 1000;
                 else if (remaining < 1500) alpha = Math.max(0, remaining / 1500);
 
-                // Определяем цель для лент: открытая карточка художника или курсор
                 let tx = pointerX;
                 let ty = pointerY;
                 const activePopupEl = document.querySelector('.leaflet-popup-content-wrapper');
@@ -3540,22 +3549,20 @@ fxCtx.clip();
                     }
                 }
 
-                // Розовые шёлковые лепестки в воздухе
-                if (Math.random() > 0.55) {
+                if (Math.random() > 0.85) {
                     velvetPetals.push({
                         x: Math.random() * fxCanvas.width,
                         y: -15,
-                        vx: (Math.random() - 0.5) * 1.2,
-                        vy: 0.9 + Math.random() * 1.1,
+                        vx: (Math.random() - 0.5) * 1.1,
+                        vy: 0.8 + Math.random() * 0.9,
                         rot: Math.random() * Math.PI * 2,
                         life: 1.0
                     });
                 }
 
                 fxCtx.save();
-                fxCtx.globalAlpha = alpha * 0.85;
+                fxCtx.globalAlpha = alpha * 0.88;
 
-                // 4 шёлковые ленты из углов экрана тянутся к цели
                 const corners = [
                     { x: 0, y: 0 },
                     { x: fxCanvas.width, y: 0 },
@@ -3564,8 +3571,8 @@ fxCtx.clip();
                 ];
 
                 corners.forEach((c, idx) => {
-                    const wave1 = Math.sin(now * 0.003 + idx) * 85;
-                    const wave2 = Math.cos(now * 0.0025 + idx * 1.5) * 85;
+                    const wave1 = Math.sin(now * 0.003 + idx) * 75;
+                    const wave2 = Math.cos(now * 0.0025 + idx * 1.5) * 75;
                     const cp1x = c.x + (tx - c.x) * 0.35 + wave1;
                     const cp1y = c.y + (ty - c.y) * 0.35 - wave2;
                     const cp2x = c.x + (tx - c.x) * 0.7 - wave2;
@@ -3574,14 +3581,27 @@ fxCtx.clip();
                     fxCtx.beginPath();
                     fxCtx.moveTo(c.x, c.y);
                     fxCtx.bezierCurveTo(cp1x, cp1y, cp2x, cp2y, tx, ty);
-                    fxCtx.strokeStyle = idx % 2 === 0 ? 'rgba(244, 114, 182, 0.65)' : 'rgba(192, 132, 252, 0.65)';
-                    fxCtx.lineWidth = 4.5;
+                    fxCtx.strokeStyle = idx % 2 === 0 ? 'rgba(244, 114, 182, 0.7)' : 'rgba(192, 132, 252, 0.7)';
+                    fxCtx.lineWidth = 4;
                     fxCtx.shadowColor = '#ec4899';
                     fxCtx.shadowBlur = 14;
                     fxCtx.stroke();
                 });
 
-                // Отрисовка лепестков
+                const heartPulse = 1 + Math.sin(now * 0.006) * 0.12;
+                const heartSize = (isPopupOpen ? 26 : 18) * heartPulse;
+
+                fxCtx.save();
+                fxCtx.fillStyle = 'rgba(244, 114, 182, 0.85)';
+                fxCtx.strokeStyle = '#ffffff';
+                fxCtx.lineWidth = 2;
+                fxCtx.shadowColor = '#ec4899';
+                fxCtx.shadowBlur = 22;
+                drawHeartShape(fxCtx, tx, ty - heartSize * 0.65, heartSize);
+                fxCtx.fill();
+                fxCtx.stroke();
+                fxCtx.restore();
+
                 for (let i = velvetPetals.length - 1; i >= 0; i--) {
                     const p = velvetPetals[i];
                     p.x += p.vx + Math.sin(now * 0.003 + i) * 0.5;
@@ -3602,24 +3622,31 @@ fxCtx.clip();
             }
 
             // ==========================================
-            // ОТРИСОВКА: SUCCUBIA (ПОЦЕЛУЙ СУККУБА И ПУЛЬС)
+            // ОТРИСОВКА: HICKEYIZ (ПОЦЕЛУЙ -> ЗВЁЗДЫ-СЕРДЕЧКИ -> СЛЕДЫ НА КАРТОЧКЕ)
             // ==========================================
-            if (isSuccubiaActive && succubusKisses.length > 0) {
+            if (isSuccubiaActive) {
                 const now = Date.now();
                 fxCtx.save();
 
                 for (let i = succubusKisses.length - 1; i >= 0; i--) {
                     const k = succubusKisses[i];
                     const age = now - k.createdAt;
-                    if (age > 6000) { succubusKisses.splice(i, 1); continue; }
+                    if (age > 7500) { succubusKisses.splice(i, 1); continue; }
 
-                    const kAlpha = age > 4500 ? (6000 - age) / 1500 : 1;
-                    // Пульсирующая волна сердцебиения каждые 1.3 сек
+                    const kAlpha = age > 6000 ? (7500 - age) / 1500 : 1;
                     const beatPhase = (age % 1300) / 1300;
-                    const ringR = 25 + beatPhase * 110;
+                    const ringR = 25 + beatPhase * 135;
+
+                    allStarsForTwinkle.forEach(star => {
+                        if (star.isSwallowed || star.isHeartStar) return;
+                        const sPt = map.latLngToContainerPoint(star.getLatLng());
+                        if (Math.hypot(sPt.x - k.x, sPt.y - k.y) < ringR) {
+                            star.isHeartStar = true;
+                        }
+                    });
 
                     fxCtx.save();
-                    fxCtx.globalAlpha = kAlpha * (1 - beatPhase) * 0.7;
+                    fxCtx.globalAlpha = kAlpha * (1 - beatPhase) * 0.75;
                     fxCtx.strokeStyle = '#f43f5e';
                     fxCtx.lineWidth = 2.5;
                     fxCtx.beginPath();
@@ -3627,7 +3654,6 @@ fxCtx.clip();
                     fxCtx.stroke();
                     fxCtx.restore();
 
-                    // Неоновый отпечаток губ в центре
                     fxCtx.save();
                     fxCtx.translate(k.x, k.y);
                     fxCtx.globalAlpha = kAlpha * 0.9;
@@ -3635,7 +3661,6 @@ fxCtx.clip();
                     fxCtx.shadowColor = '#e11d48';
                     fxCtx.shadowBlur = 16;
 
-                    // Верхняя губа
                     fxCtx.beginPath();
                     fxCtx.moveTo(-22, 0);
                     fxCtx.quadraticCurveTo(-11, -14, 0, -6);
@@ -3643,7 +3668,6 @@ fxCtx.clip();
                     fxCtx.quadraticCurveTo(0, -3, -22, 0);
                     fxCtx.fill();
 
-                    // Нижняя губа
                     fxCtx.beginPath();
                     fxCtx.moveTo(-20, 3);
                     fxCtx.quadraticCurveTo(0, 18, 20, 3);
@@ -3651,63 +3675,135 @@ fxCtx.clip();
                     fxCtx.fill();
                     fxCtx.restore();
                 }
+
+                const viewBounds = map.getBounds();
+                allStarsForTwinkle.forEach(star => {
+                    if (!star.isHeartStar || star.isSwallowed) return;
+                    const pos = star.getLatLng();
+                    if (!viewBounds.contains(pos)) return;
+
+                    const pt = map.latLngToContainerPoint(pos);
+                    fxCtx.save();
+                    fxCtx.fillStyle = '#fb7185';
+                    fxCtx.shadowColor = '#f43f5e';
+                    fxCtx.shadowBlur = 8;
+                    drawHeartShape(fxCtx, pt.x, pt.y - 4, 6);
+                    fxCtx.fill();
+                    fxCtx.restore();
+                });
+
+                const activePopupEl = document.querySelector('.leaflet-popup-content-wrapper');
+                if (isPopupOpen && activePopupEl && cardKissStamps.length > 0) {
+                    const rect = activePopupEl.getBoundingClientRect();
+                    if (rect.width > 0 && rect.height > 0) {
+                        cardKissStamps.forEach(st => {
+                            const kx = rect.left + rect.width * st.rx;
+                            const ky = rect.top + rect.height * st.ry;
+
+                            fxCtx.save();
+                            fxCtx.translate(kx, ky);
+                            fxCtx.rotate(st.rot);
+                            fxCtx.scale(st.scale, st.scale);
+                            fxCtx.globalAlpha = 0.85;
+                            fxCtx.fillStyle = '#f43f5e';
+                            fxCtx.shadowColor = '#be123c';
+                            fxCtx.shadowBlur = 10;
+
+                            fxCtx.beginPath();
+                            fxCtx.moveTo(-22, 0);
+                            fxCtx.quadraticCurveTo(-11, -14, 0, -6);
+                            fxCtx.quadraticCurveTo(11, -14, 22, 0);
+                            fxCtx.quadraticCurveTo(0, -3, -22, 0);
+                            fxCtx.fill();
+
+                            fxCtx.beginPath();
+                            fxCtx.moveTo(-20, 3);
+                            fxCtx.quadraticCurveTo(0, 18, 20, 3);
+                            fxCtx.quadraticCurveTo(0, 6, -20, 3);
+                            fxCtx.fill();
+                            fxCtx.restore();
+                        });
+                    }
+                }
+
                 fxCtx.restore();
             }
 
             // ==========================================
-            // ОТРИСОВКА: IRONMAIDEN (КРОВАВЫЕ ШИПЫ ПО КРАЯМ)
+            // ОТРИСОВКА: IRONKTERS (СМЫКАЮЩИЕСЯ ШИПЫ КАЖДЫЕ 10 СЕК)
             // ==========================================
             if (isIronMaidenActive) {
                 const now = Date.now();
                 const elapsed = now - maidenStartTime;
-                const remaining = maidenDuration - elapsed;
-                let push = 1;
-                if (elapsed < 1200) push = elapsed / 1200;
-                else if (remaining < 1500) push = Math.max(0, remaining / 1500);
 
-                // Генерируем стекающие капли крови сверху
-                if (Math.random() > 0.75) {
+                let currentStage = 1;
+                if (elapsed >= 30000) currentStage = 4;
+                else if (elapsed >= 20000) currentStage = 3;
+                else if (elapsed >= 10000) currentStage = 2;
+
+                if (currentStage !== lastMaidenStage) {
+                    lastMaidenStage = currentStage;
+                    playIronClampSound(currentStage === 4);
+                    if (currentStage === 4) {
+                        toastEl.textContent = 'Объятия железной девы!';
+                    }
+                }
+
+                const halfH = fxCanvas.height / 2;
+                let spikeLen = 0;
+                let maidenAlpha = 0.94;
+
+                if (elapsed < 10000) {
+                    const p = Math.min(1, elapsed / 600);
+                    spikeLen = halfH * 0.32 * p;
+                } else if (elapsed < 20000) {
+                    const p = Math.min(1, (elapsed - 10000) / 450);
+                    spikeLen = halfH * (0.32 + 0.33 * p);
+                } else if (elapsed < 30000) {
+                    const p = Math.min(1, (elapsed - 20000) / 450);
+                    spikeLen = halfH * (0.65 + 0.25 * p);
+                } else {
+                    const p = Math.min(1, (elapsed - 30000) / 300);
+                    spikeLen = halfH * (0.90 + 0.16 * p);
+                    const fadeP = Math.max(0, (elapsed - 30300) / 2200);
+                    maidenAlpha = 0.94 * (1 - fadeP);
+                }
+
+                if (Math.random() > 0.7 && elapsed < 30000) {
                     bloodDrops.push({
                         x: Math.random() * fxCanvas.width,
-                        y: 0,
-                        vy: 1.5 + Math.random() * 2.5,
-                        len: 12 + Math.random() * 18,
-                        life: 1.0
+                        y: spikeLen * 0.5,
+                        vy: 1.8 + Math.random() * 2.5,
+                        len: 14 + Math.random() * 18
                     });
                 }
 
                 fxCtx.save();
-                fxCtx.globalAlpha = push * 0.92;
+                fxCtx.globalAlpha = Math.max(0, maidenAlpha);
                 fxCtx.fillStyle = '#090205';
                 fxCtx.strokeStyle = '#dc2626';
-                fxCtx.lineWidth = 1.8;
+                fxCtx.lineWidth = 2;
                 fxCtx.shadowColor = '#991b1b';
-                fxCtx.shadowBlur = 12;
+                fxCtx.shadowBlur = 14;
 
-                const spikeLen = 75 * push;
-                const step = 65;
-
-                // Верхние и нижние шипы
+                const step = 62;
                 for (let x = 0; x <= fxCanvas.width + step; x += step) {
-                    const jitter = Math.sin(x * 0.1) * 18;
-                    // Сверху вниз
+                    const jitter = Math.sin(x * 0.12) * 16;
                     fxCtx.beginPath();
-                    fxCtx.moveTo(x - 18, 0);
-                    fxCtx.lineTo(x, spikeLen + jitter);
-                    fxCtx.lineTo(x + 18, 0);
+                    fxCtx.moveTo(x - 22, 0);
+                    fxCtx.lineTo(x, Math.max(10, spikeLen + jitter));
+                    fxCtx.lineTo(x + 22, 0);
                     fxCtx.fill();
                     fxCtx.stroke();
 
-                    // Снизу вверх
                     fxCtx.beginPath();
-                    fxCtx.moveTo(x - 18, fxCanvas.height);
-                    fxCtx.lineTo(x, fxCanvas.height - (spikeLen - jitter));
-                    fxCtx.lineTo(x + 18, fxCanvas.height);
+                    fxCtx.moveTo(x - 22, fxCanvas.height);
+                    fxCtx.lineTo(x, fxCanvas.height - Math.max(10, spikeLen - jitter));
+                    fxCtx.lineTo(x + 22, fxCanvas.height);
                     fxCtx.fill();
                     fxCtx.stroke();
                 }
 
-                // Капли крови
                 for (let i = bloodDrops.length - 1; i >= 0; i--) {
                     const bd = bloodDrops[i];
                     bd.y += bd.vy;
@@ -3716,7 +3812,7 @@ fxCtx.clip();
                     fxCtx.beginPath();
                     fxCtx.moveTo(bd.x, bd.y);
                     fxCtx.lineTo(bd.x, bd.y - bd.len);
-                    fxCtx.strokeStyle = 'rgba(220, 38, 38, 0.75)';
+                    fxCtx.strokeStyle = 'rgba(220, 38, 38, 0.8)';
                     fxCtx.lineWidth = 2.5;
                     fxCtx.lineCap = 'round';
                     fxCtx.stroke();
@@ -3725,34 +3821,99 @@ fxCtx.clip();
             }
 
             // ==========================================
-            // ОТРИСОВКА: EXECUTIO (ГИЛЬОТИНА БЕЗДНЫ)
+            // ОТРИСОВКА: EXECTINTRADA (ПАДАЮЩИЙ КЛИНОК ГИЛЬОТИНЫ)
             // ==========================================
-            if (isExecutioActive && guillotineSlashes.length > 0) {
+            if (isExecutioActive && guillotineBlades.length > 0) {
                 const now = Date.now();
                 fxCtx.save();
 
-                for (let i = guillotineSlashes.length - 1; i >= 0; i--) {
-                    const sl = guillotineSlashes[i];
-                    const age = now - sl.createdAt;
-                    if (age > 2200) { guillotineSlashes.splice(i, 1); continue; }
+                for (let i = guillotineBlades.length - 1; i >= 0; i--) {
+                    const b = guillotineBlades[i];
+                    const age = now - b.createdAt;
+                    if (age > 1800) { guillotineBlades.splice(i, 1); continue; }
 
-                    const slashAlpha = 1 - age / 2200;
+                    const dropProgress = Math.min(1, age / 160);
+                    const easeDrop = dropProgress * dropProgress;
+                    const fadeAlpha = age > 400 ? Math.max(0, 1 - (age - 400) / 1400) : 1;
 
-                    // Яркий вертикальный разрез лезвия
                     fxCtx.save();
-                    fxCtx.globalAlpha = slashAlpha;
-                    fxCtx.beginPath();
-                    fxCtx.moveTo(sl.x, 0);
-                    fxCtx.lineTo(sl.x, fxCanvas.height);
-                    fxCtx.strokeStyle = '#ffffff';
-                    fxCtx.lineWidth = 6 * slashAlpha;
-                    fxCtx.shadowColor = '#ef4444';
-                    fxCtx.shadowBlur = 24;
-                    fxCtx.stroke();
+                    fxCtx.globalAlpha = fadeAlpha;
+
+                    if (!b.isHorizontal) {
+                        const bladeW = 46;
+                        const bladeH = 190;
+                        const curY = -bladeH + (fxCanvas.height + bladeH) * easeDrop;
+
+                        fxCtx.beginPath();
+                        fxCtx.moveTo(b.x, 0);
+                        fxCtx.lineTo(b.x, Math.min(fxCanvas.height, curY + bladeH * 0.7));
+                        fxCtx.strokeStyle = 'rgba(220, 38, 38, 0.65)';
+                        fxCtx.lineWidth = 4;
+                        fxCtx.stroke();
+
+                        const steelGrad = fxCtx.createLinearGradient(b.x - bladeW / 2, curY, b.x + bladeW / 2, curY);
+                        steelGrad.addColorStop(0, '#1e293b');
+                        steelGrad.addColorStop(0.5, '#cbd5e1');
+                        steelGrad.addColorStop(1, '#0f172a');
+
+                        fxCtx.fillStyle = steelGrad;
+                        fxCtx.strokeStyle = '#ffffff';
+                        fxCtx.lineWidth = 2;
+                        fxCtx.shadowColor = '#ef4444';
+                        fxCtx.shadowBlur = 18;
+
+                        fxCtx.beginPath();
+                        fxCtx.moveTo(b.x - bladeW / 2, curY);
+                        fxCtx.lineTo(b.x + bladeW / 2, curY);
+                        fxCtx.lineTo(b.x + bladeW / 2, curY + bladeH);
+                        fxCtx.lineTo(b.x - bladeW / 2, curY + bladeH - 48);
+                        fxCtx.closePath();
+                        fxCtx.fill();
+                        fxCtx.stroke();
+                    } else {
+                        const bladeW = 190;
+                        const bladeH = 46;
+                        const startX = b.fromLeft ? -bladeW : fxCanvas.width + bladeW;
+                        const endX = b.fromLeft ? fxCanvas.width + bladeW : -bladeW;
+                        const curX = startX + (endX - startX) * easeDrop;
+
+                        fxCtx.beginPath();
+                        fxCtx.moveTo(b.fromLeft ? 0 : fxCanvas.width, b.y);
+                        fxCtx.lineTo(curX, b.y);
+                        fxCtx.strokeStyle = 'rgba(220, 38, 38, 0.65)';
+                        fxCtx.lineWidth = 4;
+                        fxCtx.stroke();
+
+                        const steelGrad = fxCtx.createLinearGradient(curX, b.y - bladeH / 2, curX, b.y + bladeH / 2);
+                        steelGrad.addColorStop(0, '#1e293b');
+                        steelGrad.addColorStop(0.5, '#cbd5e1');
+                        steelGrad.addColorStop(1, '#0f172a');
+
+                        fxCtx.fillStyle = steelGrad;
+                        fxCtx.strokeStyle = '#ffffff';
+                        fxCtx.lineWidth = 2;
+                        fxCtx.shadowColor = '#ef4444';
+                        fxCtx.shadowBlur = 18;
+
+                        fxCtx.beginPath();
+                        if (b.fromLeft) {
+                            fxCtx.moveTo(curX - bladeW, b.y - bladeH / 2);
+                            fxCtx.lineTo(curX, b.y - bladeH / 2);
+                            fxCtx.lineTo(curX - 48, b.y + bladeH / 2);
+                            fxCtx.lineTo(curX - bladeW, b.y + bladeH / 2);
+                        } else {
+                            fxCtx.moveTo(curX + bladeW, b.y - bladeH / 2);
+                            fxCtx.lineTo(curX, b.y - bladeH / 2);
+                            fxCtx.lineTo(curX + 48, b.y + bladeH / 2);
+                            fxCtx.lineTo(curX + bladeW, b.y + bladeH / 2);
+                        }
+                        fxCtx.closePath();
+                        fxCtx.fill();
+                        fxCtx.stroke();
+                    }
                     fxCtx.restore();
 
-                    // Алые искры в точке удара
-                    sl.sparks.forEach(sp => {
+                    b.sparks.forEach(sp => {
                         sp.x += sp.vx;
                         sp.y += sp.vy;
                         sp.vy += 0.15;
@@ -3766,7 +3927,7 @@ fxCtx.clip();
                     });
                 }
                 fxCtx.restore();
-            } 
+            }
         }
         animateAtmosphere();
 
