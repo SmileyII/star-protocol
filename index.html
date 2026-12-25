@@ -2592,6 +2592,17 @@
                 const distToCursor = Math.hypot(m.x - pointerX, m.y - pointerY);
                 const thawed = !isTimeFrozen || distToCursor < 120;
 
+                if (thawed) {
+                    m.x += m.vx;
+                    m.y += m.vy;
+                    m.life -= 0.022;
+                }
+
+                if (m.life <= 0) {
+                    meteors.splice(i, 1);
+                    continue;
+                }
+
                 if (isPixelMode) {
                     // 8-битная пиксельная комета со ступенчатым квадратным хвостом
                     const steps = 6;
@@ -2605,47 +2616,36 @@
                         fxCtx.fillRect(px - blockSize / 2, py - blockSize / 2, blockSize, blockSize);
                     }
                 } else {
+                    const tailX = m.x - m.vx * (m.len / 10);
+                    const tailY = m.y - m.vy * (m.len / 10);
+                    const grad = fxCtx.createLinearGradient(m.x, m.y, tailX, tailY);
 
-                if (thawed) {
-                    m.x += m.vx;
-                    m.y += m.vy;
-                    m.life -= 0.022;
-                }
+                    if (isBloodMode) {
+                        grad.addColorStop(0, 'rgba(255, 220, 220, ' + m.life + ')');
+                        grad.addColorStop(0.4, 'rgba(239, 68, 68, ' + (m.life * 0.7) + ')');
+                        grad.addColorStop(1, 'rgba(153, 27, 27, 0)');
+                    } else {
+                        grad.addColorStop(0, 'rgba(255, 255, 255, ' + m.life + ')');
+                        grad.addColorStop(0.4, 'rgba(186, 230, 253, ' + (m.life * 0.5) + ')');
+                        grad.addColorStop(1, 'rgba(168, 85, 247, 0)');
+                    }
 
-                if (m.life <= 0) {
-                    meteors.splice(i, 1);
-                    continue;
-                }
-
-                const tailX = m.x - m.vx * (m.len / 10);
-                const tailY = m.y - m.vy * (m.len / 10);
-                const grad = fxCtx.createLinearGradient(m.x, m.y, tailX, tailY);
-
-                if (isBloodMode) {
-                    grad.addColorStop(0, 'rgba(255, 220, 220, ' + m.life + ')');
-                    grad.addColorStop(0.4, 'rgba(239, 68, 68, ' + (m.life * 0.7) + ')');
-                    grad.addColorStop(1, 'rgba(153, 27, 27, 0)');
-                } else {
-                    grad.addColorStop(0, 'rgba(255, 255, 255, ' + m.life + ')');
-                    grad.addColorStop(0.4, 'rgba(186, 230, 253, ' + (m.life * 0.5) + ')');
-                    grad.addColorStop(1, 'rgba(168, 85, 247, 0)');
-                }
-
-                fxCtx.beginPath();
-                fxCtx.moveTo(m.x, m.y);
-                fxCtx.lineTo(tailX, tailY);
-                fxCtx.strokeStyle = grad;
-                fxCtx.lineWidth = m.width || 1.8;
-                fxCtx.lineCap = 'round';
-                fxCtx.stroke();
-
-                if (m.headSize > 0) {
                     fxCtx.beginPath();
-                    fxCtx.arc(m.x, m.y, m.headSize, 0, Math.PI * 2);
-                    fxCtx.fillStyle = isBloodMode
-                        ? 'rgba(254, 202, 202, ' + m.life + ')'
-                        : 'rgba(255, 255, 255, ' + m.life + ')';
-                    fxCtx.fill();
+                    fxCtx.moveTo(m.x, m.y);
+                    fxCtx.lineTo(tailX, tailY);
+                    fxCtx.strokeStyle = grad;
+                    fxCtx.lineWidth = m.width || 1.8;
+                    fxCtx.lineCap = 'round';
+                    fxCtx.stroke();
+
+                    if (m.headSize > 0) {
+                        fxCtx.beginPath();
+                        fxCtx.arc(m.x, m.y, m.headSize, 0, Math.PI * 2);
+                        fxCtx.fillStyle = isBloodMode
+                            ? 'rgba(254, 202, 202, ' + m.life + ')'
+                            : 'rgba(255, 255, 255, ' + m.life + ')';
+                        fxCtx.fill();
+                    }
                 }
             }
             
