@@ -2652,7 +2652,7 @@
         const grimoireCountEl = document.getElementById('grimoire-count');
         const grimoireBtn = document.getElementById('grimoire-btn');
 
-        function renderGrimoireList() {
+                function renderGrimoireList() {
             if (!grimoireListEl) return;
             grimoireListEl.innerHTML = '';
             let unlockedTotal = 0;
@@ -2668,6 +2668,9 @@
                 let formulaHtml = '';
                 if (isFull) {
                     formulaHtml = '✨ ' + sp.code.toUpperCase();
+                } else if (sp.secretOnly) {
+                    // Для Neversilar не показываем знаки вопросов — только скрытый заголовок
+                    formulaHtml = '[ ТАЙНОЕ ИМЯ ]';
                 } else {
                     const leftPart = st.p1 ? '<span class="spell-part-known">' + sp.p1 + '</span>' : '???';
                     const rightPart = st.p2 ? '<span class="spell-part-known">' + sp.p2 + '</span>' : '???';
