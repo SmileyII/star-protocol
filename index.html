@@ -2245,10 +2245,11 @@
 
         let isPixelMode = false;
         let pixelStartTime = 0;
-        const pixelDuration = 45000;
+        const pixelDuration = 30000;
         let pixelBurstItems = [];
         let pixelCollectibles = [];
         let pixelSpawnerInterval = null;
+        let pixelEndTimer = null;
 
         function spawnPixelStarTarget() {
             if (!isPixelMode || document.hidden || pixelCollectibles.length >= 8) return;
@@ -2269,6 +2270,7 @@
 
         function activatePixeliaEvent() {
             clearInterval(pixelSpawnerInterval);
+            clearTimeout(pixelEndTimer); // Сбрасываем старый таймер, если он был
             searchResults.style.display = 'none';
             searchInput.blur();
 
@@ -2286,16 +2288,15 @@
             toastEl.textContent = 'Восьмибитация душ! Pixelia!';
             toastEl.classList.add('show');
 
-            setTimeout(() => {
-                if (Date.now() - pixelStartTime >= pixelDuration - 100) {
-                    isPixelMode = false;
-                    clearInterval(pixelSpawnerInterval);
-                    pixelCollectibles = [];
-                    pixelBurstItems = [];
-                    document.body.classList.remove('pixel-cosmos');
-                    toastEl.classList.remove('show');
-                }
-            }, pixelDuration = 50000);
+            // Безусловная остановка через pixelDuration миллисекунд
+            pixelEndTimer = setTimeout(() => {
+                isPixelMode = false;
+                clearInterval(pixelSpawnerInterval);
+                pixelCollectibles = [];
+                pixelBurstItems = [];
+                document.body.classList.remove('pixel-cosmos');
+                toastEl.classList.remove('show');
+            }, pixelDuration);
         }
 
         // Пикселизация арта при открытии карточки художника во время Pixelia
