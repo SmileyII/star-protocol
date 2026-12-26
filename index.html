@@ -2222,16 +2222,36 @@
             }
         });
 
+        function play8BitChime() {
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                const ctx = new AudioCtx();
+                const notes = [523.25, 659.25, 1046.5];
+                notes.forEach((freq, idx) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(freq, ctx.currentTime + idx * 0.055);
+                    gain.gain.setValueAtTime(0.12, ctx.currentTime + idx * 0.055);
+                    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.055 + 0.07);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(ctx.currentTime + idx * 0.055);
+                    osc.stop(ctx.currentTime + idx * 0.055 + 0.075);
+                });
+            } catch (e) {}
+        }
+
         let isPixelMode = false;
         let pixelStartTime = 0;
-        const pixelDuration = 45000; // 45 секунд
+        const pixelDuration = 45000;
         let pixelBurstItems = [];
-        let pixelCollectibles = []; // Только средние 8-битные звёзды
+        let pixelCollectibles = [];
         let pixelSpawnerInterval = null;
 
         function spawnPixelStarTarget() {
             if (!isPixelMode || document.hidden || pixelCollectibles.length >= 8) return;
-
             pixelCollectibles.push({
                 x: 60 + Math.random() * (window.innerWidth - 120),
                 y: 100 + Math.random() * (window.innerHeight - 160),
@@ -2275,7 +2295,7 @@
                     document.body.classList.remove('pixel-cosmos');
                     toastEl.classList.remove('show');
                 }
-            }, pixelDuration);
+            }, pixelDuration = 50000);
         }
 
         // Пикселизация арта при открытии карточки художника во время Pixelia
@@ -2283,26 +2303,32 @@
             if (!isPixelMode) return;
             play8BitChime();
             const popupEl = e.popup && e.popup.getElement();
-            if (popupEl) {
-                const img = popupEl.querySelector('.art-card img');
-                if (img) {
-                    const applyPixelation = () => {
-                        try {
-                            const c = document.createElement('canvas');
-                            const pixelW = 36;
-                            const ratio = (img.naturalHeight || 200) / (img.naturalWidth || 200);
-                            c.width = pixelW;
-                            c.height = Math.max(24, Math.round(pixelW * ratio));
-                            const ctx = c.getContext('2d');
-                            ctx.imageSmoothingEnabled = false;
-                            ctx.drawImage(img, 0, 0, c.width, c.height);
-                            img.src = c.toDataURL();
-                        } catch (err) {}
-                    };
-                    if (img.complete && img.naturalWidth > 0) applyPixelation();
-                    else img.onload = applyPixelation;
-                }
-            }
+            if (!popupEl) return;
+
+            const img = popupEl.querySelector('.art-card img');
+            if (!img) return;
+
+            const applyPixelation = () => {
+                try {
+                    const c = document.createElement('canvas');
+                    const pixelW = 32;
+                    const ratio = (img.naturalHeight || 200) / (img.naturalWidth || 200);
+                    c.width = pixelW;
+                    c.height = Math.max(24, Math.round(pixelW * ratio));
+                    const ctx = c.getContext('2d');
+                    ctx.imageSmoothingEnabled = false;
+                    ctx.drawImage(img, 0, 0, c.width, c.height);
+                    // Заменяем саму картинку на сжатый пиксельный холст прямо в DOM
+                    c.style.width = '100%';
+                    c.style.height = 'auto';
+                    c.style.borderRadius = '8px';
+                    c.style.imageRendering = 'pixelated';
+                    img.replaceWith(c);
+                } catch (err) {}
+            };
+
+            if (img.complete && img.naturalWidth > 0) applyPixelation();
+            else img.onload = applyPixelation;
         });
         
         // 2. Системный сбой / Глитч матрицы (glitchcore — 18 сек)
