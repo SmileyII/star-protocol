@@ -609,6 +609,154 @@
         @media (max-width: 768px) {
             #pixel-hud { top: 62px; font-size: 13px; padding: 6px 12px; gap: 10px; }
         }
+
+        #search-wrapper {
+            width: 410px !important;
+            max-width: 90vw !important;
+        }
+
+        /* Кнопка Гримуара (книги заклинаний) */
+        #grimoire-btn {
+            width: 40px;
+            height: 40px;
+            flex-shrink: 0;
+            border-radius: 50%;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            background: rgba(12, 15, 30, 0.85);
+            color: #e9d5ff;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            backdrop-filter: blur(8px);
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.5);
+            transition: transform 0.3s ease, border-color 0.2s, background 0.2s, box-shadow 0.3s;
+            position: relative;
+        }
+
+        #grimoire-btn:hover {
+            border-color: #38bdf8;
+            background: rgba(56, 189, 248, 0.25);
+        }
+
+        /* Вспышка кнопки, когда в неё влетают искры найденного фрагмента */
+        #grimoire-btn.absorbed {
+            transform: scale(1.28);
+            border-color: #ffffff;
+            box-shadow: 0 0 22px 6px #c084fc, 0 0 35px 10px #38bdf8;
+        }
+
+        /* Выдвижная панель Гримуара */
+        #grimoire-panel {
+            position: fixed;
+            top: 66px;
+            left: 50%;
+            transform: translateX(-50%) translateY(-10px);
+            width: 410px;
+            max-width: 90vw;
+            max-height: 68vh;
+            overflow-y: auto;
+            background: rgba(10, 13, 28, 0.96);
+            border: 1px solid rgba(192, 132, 252, 0.4);
+            border-radius: 16px;
+            padding: 16px;
+            box-sizing: border-box;
+            z-index: 5500;
+            display: none;
+            opacity: 0;
+            backdrop-filter: blur(12px);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.85);
+            transition: opacity 0.3s ease, transform 0.3s ease;
+        }
+
+        #grimoire-panel.open {
+            display: block;
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        .grimoire-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+            padding-bottom: 10px;
+            margin-bottom: 12px;
+            color: #e9d5ff;
+            font-weight: bold;
+            font-size: 15px;
+        }
+
+        .grimoire-close {
+            background: none;
+            border: none;
+            color: rgba(255, 255, 255, 0.6);
+            font-size: 20px;
+            cursor: pointer;
+            padding: 0 4px;
+        }
+        .grimoire-close:hover { color: #ffffff; }
+
+        .spell-card {
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 10px;
+            padding: 10px 12px;
+            margin-bottom: 8px;
+            transition: border-color 0.2s, background 0.2s;
+        }
+
+        .spell-card.unlocked {
+            border-color: rgba(56, 189, 248, 0.45);
+            background: rgba(56, 189, 248, 0.08);
+            cursor: pointer;
+        }
+
+        .spell-card.unlocked:hover {
+            background: rgba(192, 132, 252, 0.18);
+            border-color: #c084fc;
+        }
+
+        .spell-formula {
+            font-family: 'Courier New', monospace;
+            font-weight: 900;
+            font-size: 14px;
+            letter-spacing: 1px;
+            color: #94a3b8;
+            margin-bottom: 4px;
+        }
+
+        .spell-card.unlocked .spell-formula {
+            color: #38bdf8;
+            text-shadow: 0 0 8px rgba(56, 189, 248, 0.5);
+        }
+
+        .spell-part-known {
+            color: #e9d5ff;
+        }
+
+        .spell-lore {
+            font-size: 12.5px;
+            line-height: 1.4;
+            color: #64748b;
+        }
+
+        .spell-card.unlocked .spell-lore {
+            color: #cbd5e1;
+        }
+
+        @media (max-width: 768px) {
+            #search-wrapper {
+                top: 12px !important;
+                left: 52px !important;
+                transform: none !important;
+                width: calc(100vw - 64px) !important;
+            }
+            #grimoire-panel {
+                top: 60px;
+                width: 92vw;
+            }
+        }
         
     </style>
 </head>
@@ -644,6 +792,21 @@
                 <path d="M16 16h5v5"/>
             </svg>
         </button>
+        <button id="grimoire-btn" title="Гримуар заклинаний">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>
+                <path d="M9 7h6"/>
+                <path d="M9 11h4"/>
+            </svg>
+        </button>
+    </div>
+
+    <div id="grimoire-panel">
+        <div class="grimoire-header">
+            <span>Гримуар заклинаний (<span id="grimoire-count">0</span>/18)</span>
+            <button class="grimoire-close" id="grimoire-close-btn">&times;</button>
+        </div>
+        <div id="grimoire-list"></div>
     </div>
 
     <div id="map"></div>
@@ -2435,6 +2598,147 @@
                         life: 0.7
                     });
                 }
+            }
+        });
+
+        const spellsCatalog = [
+            { code: 'bloodaria',    p1: 'BLOOD',  p2: 'ARIA',     lore: 'Багровая пелена застилает небосвод, окрашивая звёзды в цвет древней клятвы.' },
+            { code: 'lostandra',    p1: 'LOST',   p2: 'ANDRA',    lore: 'Ослепительная вспышка гасит все светила, оставляя лишь тишину чистого холста.' },
+            { code: 'meteorsiz',    p1: 'METEOR', p2: 'SIZ',      lore: 'Небеса разверзаются огненным ливнем из падающих болидов.' },
+            { code: 'blackyss',     p1: 'BLACK',  p2: 'YSS',      lore: 'Призывает голодную бездну на кончик пера, втягивающую близкие звёзды.' },
+            { code: 'asterisma',    p1: 'ASTER',  p2: 'ISMA',     lore: 'Связывает соседние светила тонкими нитями судьбы в единый узор.' },
+            { code: 'formnebula',   p1: 'FORM',   p2: 'NEBULA',   lore: 'Пробуждает рой эфирных светлячков, слетающихся на свет открытых работ.' },
+            { code: 'glacirondo',   p1: 'GLACI',  p2: 'RONDO',    lore: 'Сковывает космос арктическим дыханием и ледяными узорами по краям.' },
+            { code: 'odozava',      p1: 'ODO',    p2: 'ZAVA',     lore: 'Раскалывает пространство диагональной трещиной, из которой сыплются руны.' },
+            { code: 'luminorus',    p1: 'LUMI',   p2: 'NORUS',    lore: 'Возносит ввысь десятки небесных фонариков заблудших душ.' },
+            { code: 'tentrallia',   p1: 'TENT',   p2: 'RALLIA',   lore: 'Пробуждает древнее Око Бездны с козьим зрачком и шевелящимися щупальцами.' },
+            { code: 'soultrizz',    p1: 'SOUL',   p2: 'TRIZZ',    lore: 'Выпускает призрачных лесных духов, играющих на краях открытых полотен.' },
+            { code: 'sigiltopia',   p1: 'SIGIL',  p2: 'TOPIA',    lore: 'Позволяет начертать в любом месте неба вращающуюся печать Архимага.' },
+            { code: 'velvetoria',   p1: 'VELVET', p2: 'ORIA',     lore: 'Сплетает шёлковые нити из углов экрана в пульсирующее сердце.' },
+            { code: 'hickeyiz',     p1: 'HICKEY', p2: 'IZ',       lore: 'Зачаровывает звёзды поцелуем суккуба, превращая их в алые сердца.' },
+            { code: 'ironkters',    p1: 'IRON',   p2: 'KTERS',    lore: 'Смыкает тяжёлые металлические зубья Железной девы вокруг экрана.' },
+            { code: 'exectintrada', p1: 'EXECT',  p2: 'INTRADA',  lore: 'Обрушивает клинки-полумесяцы, разрубающие полотно на парящие обломки.' },
+            { code: 'pixelia',      p1: 'PIXEL',  p2: 'IA',       lore: 'Переносит карту в 8-битную аркаду со сбором звёзд и ретро-звуками.' },
+            { code: 'glitchcore',   p1: 'GLITCH', p2: 'CORE',     lore: 'Вызывает цифровой сбой реальности с потоком двоичного кода.' }
+        ];
+
+        let grimoireProgress = {};
+        try {
+            grimoireProgress = JSON.parse(localStorage.getItem('star_grimoire_v1') || '{}');
+        } catch (e) { grimoireProgress = {}; }
+
+        function saveGrimoireProgress() {
+            try {
+                localStorage.setItem('star_grimoire_v1', JSON.stringify(grimoireProgress));
+            } catch (e) {}
+        }
+
+        function unlockSpellDirectly(code) {
+            const spell = spellsCatalog.find(s => s.code === code);
+            if (!spell) return;
+            const st = grimoireProgress[code] || { p1: false, p2: false };
+            if (!st.p1 || !st.p2) {
+                grimoireProgress[code] = { p1: true, p2: true };
+                saveGrimoireProgress();
+                renderGrimoireList();
+            }
+        }
+
+        const grimoirePanel = document.getElementById('grimoire-panel');
+        const grimoireListEl = document.getElementById('grimoire-list');
+        const grimoireCountEl = document.getElementById('grimoire-count');
+        const grimoireBtn = document.getElementById('grimoire-btn');
+
+        function renderGrimoireList() {
+            if (!grimoireListEl) return;
+            grimoireListEl.innerHTML = '';
+            let unlockedTotal = 0;
+
+            spellsCatalog.forEach(sp => {
+                const st = grimoireProgress[sp.code] || { p1: false, p2: false };
+                const isFull = st.p1 && st.p2;
+                if (isFull) unlockedTotal++;
+
+                const card = document.createElement('div');
+                card.className = 'spell-card' + (isFull ? ' unlocked' : '');
+
+                let formulaHtml = '';
+                if (isFull) {
+                    formulaHtml = '✨ ' + sp.code.toUpperCase();
+                } else {
+                    const leftPart = st.p1 ? '<span class="spell-part-known">' + sp.p1 + '</span>' : '???';
+                    const rightPart = st.p2 ? '<span class="spell-part-known">' + sp.p2 + '</span>' : '???';
+                    formulaHtml = leftPart + ' + ' + rightPart;
+                }
+
+                card.innerHTML = '<div class="spell-formula">' + formulaHtml + '</div>' +
+                                 '<div class="spell-lore">' + sp.lore + '</div>';
+
+                if (isFull) {
+                    card.addEventListener('click', () => {
+                        grimoirePanel.classList.remove('open');
+                        searchInput.value = sp.code;
+                        searchInput.dispatchEvent(new Event('input'));
+                    });
+                }
+
+                grimoireListEl.appendChild(card);
+            });
+
+            if (grimoireCountEl) grimoireCountEl.textContent = unlockedTotal;
+        }
+        renderGrimoireList();
+
+        grimoireBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            searchResults.style.display = 'none';
+            grimoirePanel.classList.toggle('open');
+        });
+
+        document.getElementById('grimoire-close-btn').addEventListener('click', () => {
+            grimoirePanel.classList.remove('open');
+        });
+
+        let burningScrollEffects = [];
+        let scrollSparkParticles = [];
+
+        function triggerSpellFragmentDiscovery(cardRect) {
+            const missingFragments = [];
+            spellsCatalog.forEach(sp => {
+                const st = grimoireProgress[sp.code] || { p1: false, p2: false };
+                if (!st.p1) missingFragments.push({ code: sp.code, part: 'p1', text: sp.p1 + '...' });
+                if (!st.p2) missingFragments.push({ code: sp.code, part: 'p2', text: '...' + sp.p2 });
+            });
+
+            if (missingFragments.length === 0) return;
+
+            const found = missingFragments[Math.floor(Math.random() * missingFragments.length)];
+            if (!grimoireProgress[found.code]) grimoireProgress[found.code] = { p1: false, p2: false };
+            grimoireProgress[found.code][found.part] = true;
+            saveGrimoireProgress();
+            renderGrimoireList();
+
+            const startX = cardRect.left + cardRect.width / 2;
+            const startY = Math.max(85, cardRect.top - 24);
+
+            burningScrollEffects.push({
+                x: startX,
+                y: startY,
+                text: found.text,
+                createdAt: Date.now()
+            });
+        }
+
+        map.on('popupopen', (e) => {
+            if (isPixelMode) return;
+            if (Math.random() > 0.45) {
+                setTimeout(() => {
+                    const popupEl = e.popup && e.popup.getElement();
+                    if (popupEl) {
+                        const rect = popupEl.getBoundingClientRect();
+                        if (rect.width > 0) triggerSpellFragmentDiscovery(rect);
+                    }
+                }, 350);
             }
         });
 
@@ -4460,21 +4764,93 @@ function drawHeartShape(ctx, hx, hy, size) {
                 }
                 fxCtx.restore();
             }
+
+// ==========================================
+            // ОТРИСОВКА: СГОРАНИЕ ФРАГМЕНТА ЗАКЛИНАНИЯ И ПЕРЕЛЁТ В ГРИМУАР
+            // ==========================================
+            if (burningScrollEffects.length > 0 || scrollSparkParticles.length > 0) {
+                const now = Date.now();
+                const btnRect = grimoireBtn.getBoundingClientRect();
+                const targetBtnX = btnRect.left + btnRect.width / 2;
+                const targetBtnY = btnRect.top + btnRect.height / 2;
+
+                fxCtx.save();
+
+                for (let i = burningScrollEffects.length - 1; i >= 0; i--) {
+                    const bs = burningScrollEffects[i];
+                    const age = now - bs.createdAt;
+
+                    if (age > 1400) {
+                        burningScrollEffects.splice(i, 1);
+                        continue;
+                    }
+
+                    if (age > 550 && Math.random() > 0.2) {
+                        scrollSparkParticles.push({
+                            x: bs.x + (Math.random() - 0.5) * 60,
+                            y: bs.y + (Math.random() - 0.5) * 16,
+                            vx: (Math.random() - 0.5) * 3,
+                            vy: -1 - Math.random() * 2,
+                            color: Math.random() > 0.5 ? '#38bdf8' : '#e879f9',
+                            size: 2.2 + Math.random() * 2
+                        });
+                    }
+
+                    const textAlpha = age < 600 ? 1 : Math.max(0, 1 - (age - 600) / 800);
+                    fxCtx.save();
+                    fxCtx.globalAlpha = textAlpha;
+                    fxCtx.font = '900 16px "Courier New", monospace';
+                    fxCtx.textAlign = 'center';
+                    fxCtx.fillStyle = '#ffffff';
+                    fxCtx.fillText('📜 ' + bs.text, bs.x, bs.y - (age * 0.015));
+                    fxCtx.restore();
+                }
+
+                for (let p = scrollSparkParticles.length - 1; p >= 0; p--) {
+                    const sp = scrollSparkParticles[p];
+                    const dx = targetBtnX - sp.x;
+                    const dy = targetBtnY - sp.y;
+                    const dist = Math.hypot(dx, dy);
+
+                    if (dist < 18) {
+                        scrollSparkParticles.splice(p, 1);
+                        grimoireBtn.classList.add('absorbed');
+                        clearTimeout(grimoireBtn._absorbTimer);
+                        grimoireBtn._absorbTimer = setTimeout(() => {
+                            grimoireBtn.classList.remove('absorbed');
+                        }, 350);
+                        continue;
+                    }
+
+                    sp.vx += (dx / dist) * 0.85;
+                    sp.vy += (dy / dist) * 0.85;
+                    sp.vx *= 0.91;
+                    sp.vy *= 0.91;
+                    sp.x += sp.vx;
+                    sp.y += sp.vy;
+
+                    fxCtx.beginPath();
+                    fxCtx.arc(sp.x, sp.y, sp.size, 0, Math.PI * 2);
+                    fxCtx.fillStyle = sp.color;
+                    fxCtx.fill();
+                }
+                fxCtx.restore();
+            }  
         }
         animateAtmosphere();
 
-        window.addEventListener('resize', function() {
+        function handleViewportResize() {
             const newFitZoom = getMinFitZoom();
-            const currentZoom = map.getZoom();
-            const oldMinZoom = map.getMinZoom();
-
             map.setMinZoom(newFitZoom);
             map.setMaxZoom(newFitZoom + 2.5);
+            map.setZoom(newFitZoom, { animate: false });
+            map.invalidateSize({ pan: false });
+        }
 
-            if (currentZoom <= oldMinZoom + 0.1) {
-                map.setZoom(newFitZoom, { animate: false });
-            }
-            map.invalidateSize();
+        window.addEventListener('resize', handleViewportResize);
+        window.addEventListener('orientationchange', () => {
+            setTimeout(handleViewportResize, 150);
+            setTimeout(handleViewportResize, 350);
         });
     </script>
 </body>
