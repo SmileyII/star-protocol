@@ -4334,7 +4334,7 @@ function drawHeartShape(ctx, hx, hy, size) {
             }
 
 // ==========================================
-            // ОТРИСОВКА: PIXELIA (ИГРА С 8-БИТНЫМИ ЗВЁЗДАМИ И СЧЁТОМ)
+            // ОТРИСОВКА: PIXELIA (СРЕДНИЕ 8-БИТНЫЕ ЗВЁЗДЫ)
             // ==========================================
             if (isPixelMode) {
                 const now = Date.now();
@@ -4396,49 +4396,12 @@ function drawHeartShape(ctx, hx, hy, size) {
                 fxCtx.restore();
             }
 
-                // 2. Пиксельные искры от кликов и взрывов звёзд
-                for (let i = pixelBurstItems.length - 1; i >= 0; i--) {
-                    const pb = pixelBurstItems[i];
-                    pb.x += pb.vx;
-                    pb.y += pb.vy;
-                    pb.vy += 0.12;
-                    pb.life -= 0.025;
-                    if (pb.life <= 0) { pixelBurstItems.splice(i, 1); continue; }
-
-                    const snapX = Math.round(pb.x / 4) * 4;
-                    const snapY = Math.round(pb.y / 4) * 4;
-
-                    fxCtx.globalAlpha = Math.max(0, pb.life);
-                    fxCtx.fillStyle = pb.color;
-                    fxCtx.fillRect(snapX, snapY, pb.size, pb.size);
-                }
-
-                // 3. Всплывающие ретро-цифры очков (+10, +50, +100, -30)
-                fxCtx.font = '900 18px "Courier New", monospace';
-                fxCtx.textAlign = 'center';
-                for (let t = pixelFloatingTexts.length - 1; t >= 0; t--) {
-                    const ft = pixelFloatingTexts[t];
-                    ft.y -= 1.2;
-                    ft.life -= 0.02;
-                    if (ft.life <= 0) { pixelFloatingTexts.splice(t, 1); continue; }
-
-                    fxCtx.globalAlpha = Math.max(0, ft.life);
-                    fxCtx.fillStyle = '#000000';
-                    fxCtx.fillText(ft.text, ft.x + 2, ft.y + 2);
-                    fxCtx.fillStyle = ft.color;
-                    fxCtx.fillText(ft.text, ft.x, ft.y);
-                }
-
-                fxCtx.restore();
-            }
-
             // ==========================================
             // ОТРИСОВКА: GLITCHCORE (СИСТЕМНЫЙ СБОЙ И ГЛИТЧИ)
             // ==========================================
             if (isGlitchActive) {
                 fxCtx.save();
 
-                // 1. Падающие символы двоичного кода (0 и 1) и квадратные артефакты
                 fxCtx.font = 'bold 14px monospace';
                 binaryDrops.forEach(bd => {
                     bd.y += bd.vy;
@@ -4453,7 +4416,6 @@ function drawHeartShape(ctx, hx, hy, size) {
                     fxCtx.fillText(bd.char, bd.x, bd.y);
                 });
 
-                // 2. Периодические вспышки горизонтальных глитч-полос со сдвигом RGB
                 if (Math.random() > 0.72) {
                     const sliceCount = 2 + Math.floor(Math.random() * 4);
                     for (let g = 0; g < sliceCount; g++) {
@@ -4462,7 +4424,6 @@ function drawHeartShape(ctx, hx, hy, size) {
                         const gx = Math.random() * fxCanvas.width * 0.7;
                         const gw = 120 + Math.random() * 320;
 
-                        // Голубой и пурпурный сдвиг хроматической аберрации
                         fxCtx.fillStyle = 'rgba(56, 189, 248, 0.25)';
                         fxCtx.fillRect(gx - 12, gy, gw, gh);
 
@@ -4471,7 +4432,7 @@ function drawHeartShape(ctx, hx, hy, size) {
                     }
                 }
                 fxCtx.restore();
-            }   
+            }
         }
         animateAtmosphere();
 
