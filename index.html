@@ -864,6 +864,23 @@
                 top: 58px !important; /* Опускаем кнопки +/- чуть ниже строки поиска на телефоне */
             }
         }
+
+        body.glitch-cosmos .leaflet-popup-content-wrapper {
+            border-color: #38bdf8 !important;
+            box-shadow: -3px 0 0 rgba(244, 63, 94, 0.75), 3px 0 0 rgba(56, 189, 248, 0.75), 0 10px 30px rgba(0, 0, 0, 0.9) !important;
+            animation: cardGlitchJitter 3.2s infinite;
+        }
+
+        body.glitch-cosmos .art-card img {
+            filter: contrast(1.25) saturate(1.3);
+        }
+
+        @keyframes cardGlitchJitter {
+            0%, 92%, 96%, 100% { transform: translate(0, 0) skewX(0deg); }
+            93% { transform: translate(-4px, 1px) skewX(-3deg); }
+            94% { transform: translate(4px, -1px) skewX(3deg); }
+            95% { transform: translate(-2px, 0) skewX(0deg); }
+        }
         
     </style>
 </head>
@@ -2657,11 +2674,17 @@
             } catch (e) {}
         }
 
+        let cardGlitchStrips = []; // Полосы поломок прямо поверх картинки в карточке
+        let lastCardGlitchSoundTime = 0;
+
         function activateGlitchcoreEvent() {
             searchResults.style.display = 'none';
             searchInput.blur();
             isGlitchActive = true;
             glitchStartTime = Date.now();
+            cardGlitchStrips = [];
+            document.body.classList.add('glitch-cosmos');
+
             binaryDrops = Array.from({ length: 45 }, () => ({
                 x: Math.random() * window.innerWidth,
                 y: Math.random() * window.innerHeight,
@@ -2678,12 +2701,51 @@
                 if (Date.now() - glitchStartTime >= glitchDuration - 100) {
                     isGlitchActive = false;
                     binaryDrops = [];
+                    cardGlitchStrips = [];
+                    document.body.classList.remove('glitch-cosmos');
                     toastEl.classList.remove('show');
                 }
             }, glitchDuration);
         }
 
-        // Клик в пиксельном режиме запускает 8-битный фейерверк и чиптюн-звук
+        function spawnImageGlitchAtPointer(clientX, clientY) {
+            if (!isGlitchActive || !isPopupOpen) return;
+
+            const imgEl = document.querySelector('.art-card img');
+            if (!imgEl) return;
+
+            const rect = imgEl.getBoundingClientRect();
+            // Проверяем, находится ли курсор/палец прямо над картинкой
+            if (clientX >= rect.left && clientX <= rect.right && clientY >= rect.top && clientY <= rect.bottom) {
+                const now = Date.now();
+                // Раз в 350 мс издаём короткий тихий треск помех
+                if (now - lastCardGlitchSoundTime > 350) {
+                    lastCardGlitchSoundTime = now;
+                    playGlitchStaticSound();
+                }
+
+                // Генерируем 3–4 ломаные полосы сдвига в точке касания
+                for (let s = 0; s < 4; s++) {
+                    cardGlitchStrips.push({
+                        relY: Math.max(0, Math.min(rect.height - 14, (clientY - rect.top) + (Math.random() - 0.5) * 45)),
+                        h: 4 + Math.random() * 12,
+                        shiftX: (Math.random() > 0.5 ? 1 : -1) * (10 + Math.random() * 22),
+                        colorMode: s % 2 === 0 ? 'cyan' : 'magenta',
+                        life: 1.0
+                    });
+                }
+            }
+        }
+
+        window.addEventListener('mousemove', (e) => {
+            spawnImageGlitchAtPointer(e.clientX, e.clientY);
+        });
+        window.addEventListener('touchmove', (e) => {
+            if (e.touches && e.touches[0]) {
+                spawnImageGlitchAtPointer(e.touches[0].clientX, e.touches[0].clientY);
+            }
+        }, { passive: true });
+        
         map.on('click', (e) => {
             if (!isPixelMode) return;
             const cx = e.originalEvent.clientX;
@@ -5018,8 +5080,58 @@ function drawHeartShape(ctx, hx, hy, size) {
                         fxCtx.fillRect(gx + 12, gy + 2, gw, gh);
                     }
                 }
-                fxCtx.restore();
-            }
+                
+                const activeImg = document.querySelector('.art-card img');
+                if (isPopupOpen && activeImg) {
+                    const rect = activeImg.getBoundingClientRect();
+                    if (rect.width > 0 && rect.height > 0) {
+                        // Небольшие фоновые сбои картинки даже без курсора
+                        if (Math.random() > 0.85) {
+                            cardGlitchStrips.push({
+                                relY: Math.random() * (rect.height - 12),
+                                h: 3 + Math.random() * 9,
+                                shiftX: (Math.random() > 0.5 ? 1 : -1) * (6 + Math.random() * 14),
+                                colorMode: Math.random() > 0.5 ? 'cyan' : 'magenta',
+                                life: 0.8
+                            });
+                        }
+
+                        for (let c = cardGlitchStrips.length - 1; c >= 0; c--) {
+                            const st = cardGlitchStrips[c];
+                            st.life -= 0.08;
+                            if (st.life <= 0) {
+                                cardGlitchStrips.splice(c, 1);
+                                continue;
+                            }
+
+                            const drawY = rect.top + st.relY;
+                            fxCtx.save();
+                            fxCtx.globalAlpha = st.life * 0.85;
+
+                            // Отрисовываем смещённый кусок самой картинки, если она загружена
+                            try {
+                                const scaleY = activeImg.naturalHeight / rect.height;
+                                fxCtx.drawImage(
+                                    activeImg,
+                                    0, st.relY * scaleY, activeImg.naturalWidth, st.h * scaleY,
+                                    rect.left + st.shiftX, drawY, rect.width, st.h
+                                );
+                            } catch (err) {}
+
+                            // Поверх накладываем неоновый RGB-след разрыва
+                            fxCtx.fillStyle = st.colorMode === 'cyan'
+                                ? 'rgba(56, 189, 248, 0.42)'
+                                : 'rgba(244, 63, 94, 0.42)';
+                            fxCtx.fillRect(rect.left + st.shiftX, drawY, rect.width, st.h);
+
+                            // Чёрная «битая» строка разрыва рядом
+                            fxCtx.fillStyle = 'rgba(3, 5, 15, 0.7)';
+                            fxCtx.fillRect(rect.left, drawY + st.h, rect.width, 2);
+
+                            fxCtx.restore();
+                        }
+                    }
+                }
 
 // ==========================================
             // ОТРИСОВКА: СГОРАНИЕ ФРАГМЕНТА ЗАКЛИНАНИЯ И ПЕРЕЛЁТ В ГРИМУАР
