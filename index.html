@@ -1042,6 +1042,8 @@
                     const starX = x + offset * w;
                     const startPos = L.latLng(y, starX);
                     const marker = L.circleMarker(startPos, currentStarStyle).addTo(map);
+                    marker.artistName = artist.name;
+                    marker.artistIndex = index;
                     marker.baseStyle = currentStarStyle;
                     marker.twinklePhase = getPseudoRandom(index + offset) * Math.PI * 2;
                     marker.homeLatLng = L.latLng(y, starX);
@@ -2705,22 +2707,78 @@
             grimoirePanel.classList.remove('open');
         });
 
+        // Формат: 'код_p1': 'Имя Художника' (p1 — первая часть, p2 — вторая часть)
+        const fixedSpellHolders = {
+            // 'velvetoria_p1': 'Имя Первого Художника',
+            // 'soultrizz_p2':  'Имя Второго Художника',
+        };
+
+        const starFragmentMap = new Map();
+
+        function initSpellLocations() {
+            if (typeof artistsData === 'undefined' || artistsData.length === 0) return;
+            starFragmentMap.clear();
+
+            // Исключаем тайные заклинания (neversilar), чтобы их нельзя было найти в свитках
+            const collectibleSpells = spellsCatalog.filter(sp => !sp.secretOnly);
+            const totalArtists = artistsData.length;
+            const usedIndices = new Set();
+
+            // 1. Сначала закрепляем ручные привязки (если указаны)
+            collectibleSpells.forEach(sp => {
+                ['p1', 'p2'].forEach(part => {
+                    const key = sp.code + '_' + part;
+                    const manualName = fixedSpellHolders[key];
+                    if (manualName) {
+                        const foundIdx = artistsData.findIndex(a => a.name.trim().toLowerCase() === manualName.trim().toLowerCase());
+                        if (foundIdx !== -1) {
+                            usedIndices.add(foundIdx);
+                            starFragmentMap.set(foundIdx, {
+                                code: sp.code,
+                                part: part,
+                                text: part === 'p1' ? (sp.p1 + '...') : ('...' + sp.p2)
+                            });
+                        }
+                    }
+                });
+            });
+
+            // 2. Остальные части закрепляем за фиксированными звёздами равномерно по небу
+            let stepCursor = 17;
+            collectibleSpells.forEach((sp, sIdx) => {
+                ['p1', 'p2'].forEach((part, pIdx) => {
+                    const key = sp.code + '_' + part;
+                    if (fixedSpellHolders[key]) return;
+
+                    let targetIdx = Math.floor(((sIdx * 2 + pIdx) / (collectibleSpells.length * 2)) * totalArtists + stepCursor) % totalArtists;
+                    while (usedIndices.has(targetIdx) && usedIndices.size < totalArtists) {
+                        targetIdx = (targetIdx + 1) % totalArtists;
+                    }
+                    usedIndices.add(targetIdx);
+
+                    starFragmentMap.set(targetIdx, {
+                        code: sp.code,
+                        part: part,
+                        text: part === 'p1' ? (sp.p1 + '...') : ('...' + sp.p2)
+                    });
+                });
+            });
+        }
+        initSpellLocations();
+
         let burningScrollEffects = [];
         let scrollSparkParticles = [];
 
-        function triggerSpellFragmentDiscovery(cardRect) {
-            const missingFragments = [];
-            spellsCatalog.forEach(sp => {
-                const st = grimoireProgress[sp.code] || { p1: false, p2: false };
-                if (!st.p1) missingFragments.push({ code: sp.code, part: 'p1', text: sp.p1 + '...' });
-                if (!st.p2) missingFragments.push({ code: sp.code, part: 'p2', text: '...' + sp.p2 });
-            });
+        function checkStarForSpellFragment(marker, cardRect) {
+            if (!marker || typeof marker.artistIndex === 'undefined') return;
+            const fragment = starFragmentMap.get(marker.artistIndex);
+            if (!fragment) return;
 
-            if (missingFragments.length === 0) return;
+            const st = grimoireProgress[fragment.code] || { p1: false, p2: false };
+            if (st[fragment.part]) return;
 
-            const found = missingFragments[Math.floor(Math.random() * missingFragments.length)];
-            if (!grimoireProgress[found.code]) grimoireProgress[found.code] = { p1: false, p2: false };
-            grimoireProgress[found.code][found.part] = true;
+            if (!grimoireProgress[fragment.code]) grimoireProgress[fragment.code] = { p1: false, p2: false };
+            grimoireProgress[fragment.code][fragment.part] = true;
             saveGrimoireProgress();
             renderGrimoireList();
 
@@ -2730,24 +2788,24 @@
             burningScrollEffects.push({
                 x: startX,
                 y: startY,
-                text: found.text,
+                text: fragment.text,
                 createdAt: Date.now()
             });
         }
 
         map.on('popupopen', (e) => {
             if (isPixelMode) return;
-            if (Math.random() > 0.45) {
-                setTimeout(() => {
-                    const popupEl = e.popup && e.popup.getElement();
-                    if (popupEl) {
-                        const rect = popupEl.getBoundingClientRect();
-                        if (rect.width > 0) triggerSpellFragmentDiscovery(rect);
-                    }
-                }, 350);
-            }
-        });
+            const sourceMarker = e.popup && e.popup._source;
+            if (!sourceMarker) return;
 
+            setTimeout(() => {
+                const popupEl = e.popup && e.popup.getElement();
+                if (popupEl) {
+                    const rect = popupEl.getBoundingClientRect();
+                    if (rect.width > 0) checkStarForSpellFragment(sourceMarker, rect);
+                }
+            }, 350);
+        });
         searchInput.addEventListener('input', function() {
             const rawQuery = this.value;
             const code = rawQuery.trim().toLowerCase();
