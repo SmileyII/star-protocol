@@ -1042,6 +1042,9 @@
                     const starX = x + offset * w;
                     const startPos = L.latLng(y, starX);
                     const marker = L.circleMarker(startPos, currentStarStyle).addTo(map);
+                    
+                    marker.origRadius = baseRadius;
+                    marker.origWeight = 4;
                     marker.artistName = artist.name;
                     marker.artistIndex = index;
                     marker.baseStyle = currentStarStyle;
@@ -4948,13 +4951,24 @@ function drawHeartShape(ctx, hx, hy, size) {
             map.setMaxZoom(newFitZoom + 2.5);
             map.setZoom(newFitZoom, { animate: false });
             map.invalidateSize({ pan: false });
-        }
 
-        window.addEventListener('resize', handleViewportResize);
-        window.addEventListener('orientationchange', () => {
-            setTimeout(handleViewportResize, 150);
-            setTimeout(handleViewportResize, 350);
-        });
+            const isLandscapeMobile = window.innerWidth > window.innerHeight && window.innerHeight < 520;
+            const scaleFactor = isLandscapeMobile ? 0.52 : 1.0;
+
+            allStarsForTwinkle.forEach(star => {
+                if (!star || !star.origRadius) return;
+                const newRadius = Math.max(1.1, star.origRadius * scaleFactor);
+                const newWeight = Math.max(1.5, star.origWeight * scaleFactor);
+
+                if (star.baseStyle) {
+                    star.baseStyle.radius = newRadius;
+                    star.baseStyle.weight = newWeight;
+                }
+                if (!star.isSwallowed) {
+                    star.setStyle({ radius: newRadius, weight: newWeight });
+                }
+            });
+        }
     </script>
 </body>
 </html>
