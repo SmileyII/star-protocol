@@ -2812,6 +2812,8 @@
             const cleanQuery = normalizeForSearch(rawQuery);
             searchResults.innerHTML = '';
 
+            unlockSpellDirectly(code);
+
             // Пасхалка с чёрной дырой
             if (code === 'neversilar') {
                 triggerBlackHole();
