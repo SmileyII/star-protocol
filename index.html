@@ -802,6 +802,68 @@
                 gap: 7px;
             }
         }
+
+        #toggle-ui-btn {
+            position: fixed;
+            top: 16px;
+            right: 16px;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            background: rgba(12, 15, 30, 0.85);
+            color: #e9d5ff;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            backdrop-filter: blur(8px);
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.5);
+            z-index: 6000;
+            transition: opacity 0.3s ease, border-color 0.2s, background 0.2s, transform 0.2s;
+        }
+
+        #toggle-ui-btn:hover {
+            border-color: #38bdf8;
+            background: rgba(56, 189, 248, 0.25);
+        }
+
+        /* Когда интерфейс скрыт: делаем саму кнопку полупрозрачной, чтобы не мешала */
+        body.ui-hidden #toggle-ui-btn {
+            opacity: 0.45;
+            background: rgba(12, 15, 30, 0.5);
+        }
+        body.ui-hidden #toggle-ui-btn:hover {
+            opacity: 1;
+        }
+
+        /* Прячем все элементы интерфейса, кроме полотна, звёзд и самой кнопки */
+        body.ui-hidden #search-wrapper,
+        body.ui-hidden #grimoire-panel,
+        body.ui-hidden #credits-bar,
+        body.ui-hidden .leaflet-control-zoom,
+        body.ui-hidden .leaflet-control-attribution {
+            opacity: 0 !important;
+            pointer-events: none !important;
+            visibility: hidden !important;
+        }
+
+        /* На мобильных экранах сдвигаем поиск левее, чтобы не пересекался с кнопкой скрытия справа */
+        @media (max-width: 768px) {
+            #toggle-ui-btn {
+                top: 12px;
+                right: 12px;
+                width: 38px;
+                height: 38px;
+            }
+            #search-wrapper {
+                left: 12px !important;
+                width: calc(100vw - 66px) !important;
+            }
+            .leaflet-top.leaflet-left {
+                top: 58px !important; /* Опускаем кнопки +/- чуть ниже строки поиска на телефоне */
+            }
+        }
         
     </style>
 </head>
@@ -818,10 +880,6 @@
                 Продолжая просмотр, вы подтверждаете, что вам исполнилось 180 лет и вы проживаете свою вторую жизнь.
             </p>
             <div class="disclaimer-actions">
-                <p style="font-size: 13px; color: #94a3b8; margin-top: 12px;">
-    Автор рисунка: <a href="https://t.me/Akasakiii" target="_blank" style="color: #7dd3fc;">Akasaki</a> • 
-    Обычный челик: <a href="https://t.me/sBeautySouls" target="_blank" style="color: #c084fc;">SmileyTeller</a>
-</p>
                 <button class="btn-accept" id="accept-btn">Мне есть 180, войти</button>
                 <a class="btn-decline" href="https://ya.ru">Покинуть сайт</a>
             </div>
@@ -863,6 +921,21 @@
         <span class="credits-sep">|</span>
         <span>Обычный чел: <a href="https://t.me/sBeautySouls" target="_blank">SmileyTeller</a></span>
     </div>
+
+    <button id="toggle-ui-btn" title="Скрыть / показать интерфейс">
+        <!-- Иконка открытого глаза (когда интерфейс виден) -->
+        <svg id="icon-eye-open" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/>
+            <circle cx="12" cy="12" r="3"/>
+        </svg>
+        <!-- Иконка перечёркнутого глаза (когда интерфейс скрыт) -->
+        <svg id="icon-eye-closed" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="display: none;">
+            <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/>
+            <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/>
+            <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/>
+            <line x1="2" x2="22" y1="2" y2="22"/>
+        </svg>
+    </button>
 
     <div id="map"></div>
 
@@ -2901,6 +2974,27 @@
                 }
             }, 350);
         });
+        
+        const toggleUiBtn = document.getElementById('toggle-ui-btn');
+        const iconEyeOpen = document.getElementById('icon-eye-open');
+        const iconEyeClosed = document.getElementById('icon-eye-closed');
+
+        toggleUiBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const isHidden = document.body.classList.toggle('ui-hidden');
+            
+            if (isHidden) {
+                searchResults.style.display = 'none';
+                grimoirePanel.classList.remove('open');
+                searchInput.blur();
+                iconEyeOpen.style.display = 'none';
+                iconEyeClosed.style.display = 'block';
+            } else {
+                iconEyeOpen.style.display = 'block';
+                iconEyeClosed.style.display = 'none';
+            }
+        });
+        
         searchInput.addEventListener('input', function() {
             const rawQuery = this.value;
             const code = rawQuery.trim().toLowerCase();
